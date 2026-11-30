@@ -261,3 +261,39 @@ test('four themes and desktop/mobile widths keep navigation, search and printing
 });
 
 module.exports = {fixture};
+
+test('PDF preview can move, resize, maximize and restore without reloading the document', async () => {
+    const page = await browser.newPage({viewport:{width:1280,height:800}});
+    try {
+        const frame = await openParent(page, 3);
+        const panel = page.locator('.doc-preview-window');
+        const original = await panel.boundingBox();
+        assert.ok(original.x > 0 && original.y > 0);
+        const grip = await panel.locator('.preview-resize').boundingBox();
+        await page.mouse.move(grip.x + 12, grip.y + 12);
+        await page.mouse.down();
+        await page.mouse.move(grip.x - 168, grip.y - 88, {steps:5});
+        await page.mouse.up();
+        const smaller = await panel.boundingBox();
+        assert.equal(smaller.width, original.width - 180);
+        assert.equal(smaller.height, original.height - 100);
+        await page.mouse.move(smaller.x + 35, smaller.y + 20);
+        await page.mouse.down();
+        await page.mouse.move(smaller.x + 90, smaller.y + 45);
+        await page.mouse.up();
+        const moved = await panel.boundingBox();
+        assert.equal(moved.x, smaller.x + 55);
+        assert.equal(moved.y, smaller.y + 25);
+        const reader = await frame.locator('html').elementHandle();
+        await page.getByRole('button', {name:'最大化预览'}).click();
+        assert.deepEqual(await panel.boundingBox(), {x:0,y:0,width:1280,height:800});
+        await page.getByRole('button', {name:'还原预览窗口'}).click();
+        assert.deepEqual(await panel.boundingBox(), moved);
+        assert.ok(await reader.evaluate(el => el.isConnected));
+        await page.setViewportSize({width:390,height:520});
+        const mobile = await panel.boundingBox();
+        assert.ok(mobile.x >= 0 && mobile.x + mobile.width <= 390);
+        await panel.getByRole('button', {name:'关闭附件预览'}).click();
+        assert.equal(await page.evaluate(() => document.activeElement.id), 'openPdf');
+    } finally { await page.close(); }
+});

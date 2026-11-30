@@ -211,6 +211,53 @@ class NotificationChannelsTests(unittest.TestCase):
         self.assertIn("**采购人**", card["elements"][0]["content"])
         self.assertEqual(card["elements"][-1]["elements"][0]["content"], nc.CATEGORY_LABELS["stage_due"])
 
+    def test_guarantee_group_uses_email_obligations_and_selected_fields(self):
+        moment = datetime(2026, 11, 27, 9)
+        project = self.client.post("/api/projects", headers=self._headers(), json={
+            "number":"NC-GUARANTEE-01", "name":"空白卡采购", "purchaser":"示例采购人", "method":"公开招标", "year":2026,
+        }).get_json()
+        root = f'/api/projects/{project["id"]}'
+        records = []
+        for company, amount in (("样例制卡甲公司", "3000"), ("样例制卡乙公司", "1700")):
+            registration = self.client.post(root+"/registrations", headers=self._headers(), json={"company_name":company})
+            self.assertEqual(registration.status_code,201,registration.get_json())
+            records.append(dict(registration_id=registration.json["id"], participation="submitted", validity="valid",
+                                deposit_status="paid", deposit_amount=amount, refunded_amount="0", handling="rule",
+                                manual_start_at="2026-11-20", manual_deadline="2026-11-27", manual_basis="模拟通知"))
+        ledger = self.client.get(root+"/tender-guarantee").json
+        ledger["data"]["records"] = records
+        written = self.client.put(root+"/tender-guarantee", headers=self._headers(), json={
+            "revision":ledger["revision"], "data":ledger["data"], "reason":"合成保证金明细",
+        })
+        self.assertEqual(written.status_code,200,written.json)
+        fields = ["supplier_name", "deposit_balance", "deposit_total", "refund_deadline", "unknown_field"]
+        bot = dict(id="refund", type="feishu", name="财务群", event_types=["guarantee"], content_fields=fields,
+                   webhook_url="https://open.feishu.cn/open-apis/bot/v2/hook/demo")
+        saved = self.client.put("/api/notifications/channels", headers=self._headers(), json={"webhooks":[bot]})
+        self.assertEqual(saved.status_code,200,saved.json)
+        stored = saved.json["config"]["webhooks"][0]
+        self.assertEqual(set(stored["content_fields"]), set(fields[:-1]))
+        preview = self.client.post("/api/notifications/channels/preview", headers=self._headers(),
+                                   json={**stored, "category":"guarantee"}).json
+        self.assertEqual(len(preview["rows"]),2)
+        self.assertNotIn("项目名称",str(preview))
+        captured = []
+        def transport(_platform, _url, payload):
+            captured.append(payload)
+            return True, ""
+        with self.app.app_context():
+            self.assertEqual(nc.run_notification_dispatch(self.ctx, now=moment, transport=transport)["sent"],1)
+            self.assertEqual(nc.run_notification_dispatch(self.ctx, now=moment, transport=transport)["sent"],0)
+        packet = captured[0]["card"]
+        self.assertEqual(packet["header"]["title"]["content"],"保证金退还 · 今日截止")
+        text = packet["elements"][0]["content"]
+        self.assertRegex(text,r"样例制卡甲公司[^\n]*¥3,000.00")
+        self.assertRegex(text,r"样例制卡乙公司[^\n]*¥1,700.00")
+        self.assertIn("¥4,700.00",text)
+        self.assertIn("2026-11-27",text)
+        self.assertNotIn("示例采购人",text)
+        self.assertNotIn("空白卡采购",text)
+
     def test_dispatch_in_app_desktop_aggregation_webhook_retry_and_per_user_read(self):
         # Create 3 due projects so desktop aggregation triggers (>2 -> 1 aggregated popup)
         now = datetime(2026, 11, 24, 10, 0, 0)

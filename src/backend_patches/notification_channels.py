@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 import hashlib
 import html
 import re
@@ -87,6 +88,7 @@ _SCHEMA_SQL = (
         project_id INTEGER,
         title TEXT NOT NULL,
         body TEXT NOT NULL,
+        content_json TEXT NOT NULL DEFAULT '{}',
         status TEXT NOT NULL DEFAULT 'pending',
         attempts INTEGER NOT NULL DEFAULT 0,
         next_attempt_at TEXT,
@@ -134,7 +136,7 @@ def _has_tables(db_or_session: Any) -> bool:
         return False
 
 
-def _ensure_delivery_project_id_column(sess: Any) -> None:
+def _ensure_delivery_columns(sess: Any) -> None:
     try:
         import schema_models
     except ModuleNotFoundError:
@@ -143,6 +145,8 @@ def _ensure_delivery_project_id_column(sess: Any) -> None:
         cols = schema_models.table_columns(sess, "notification_channel_deliveries", text)
         if cols and "project_id" not in cols:
             sess.execute(text("ALTER TABLE notification_channel_deliveries ADD COLUMN project_id INTEGER"))
+        if cols and "content_json" not in cols:
+            sess.execute(text("ALTER TABLE notification_channel_deliveries ADD COLUMN content_json TEXT NOT NULL DEFAULT '{}'"))
     except Exception:
         pass
 
@@ -153,13 +157,13 @@ def ensure_schema(db_or_session: Any, *, allow_create: bool = True) -> bool:
         return False
     if _has_tables(sess):
         if allow_create:
-            _ensure_delivery_project_id_column(sess)
+            _ensure_delivery_columns(sess)
         return True
     if not allow_create:
         return False
     for stmt in _SCHEMA_SQL:
         sess.execute(text(stmt))
-    _ensure_delivery_project_id_column(sess)
+    _ensure_delivery_columns(sess)
     return True
 
 
@@ -421,7 +425,7 @@ def build_webhook_request(
                     "template": "blue",
                 },
                 "elements": [
-                    {"tag": "markdown", "content": safe_body[:4000] or safe_title},
+                    {"tag": "markdown", "content": safe_body[:4000] or "请查看提醒标题"},
                 ],
             },
         }
@@ -633,19 +637,73 @@ def _valid_hhmm(value: Any, fallback: str) -> str:
 
 
 SEVERITY_RANK = {"info": 0, "warning": 1, "urgent": 2}
-MESSAGE_EXAMPLES = {
-    "stage_due": ("【明日到期】银行卡空白卡采购 · 开标", "项目编号：示例-001｜采购人：示例银行｜计划时间：明日 09:30"),
-    "guarantee": ("投标保证金待退还", "项目编号：示例-002｜供应商：示例制卡公司｜应退金额：10,000 元"),
-    "deadline": ("质疑答复即将到期", "项目编号：示例-003｜事项：采购文件质疑｜答复期限：明日 17:00"),
-    "supplier_shortage": ("报名供应商数量不足", "项目编号：示例-004｜已报名：2 家｜要求：3 家"),
+try:
+    import reminder_routing
+except ModuleNotFoundError:
+    from . import reminder_routing
+
+GROUP_FIELDS = {
+    "common": ("项目基本信息", ("project_name", "project_number", "purchaser", "method", "year")),
+    "stage_due": (CATEGORY_LABELS["stage_due"], ("stage_name", "planned_at", "registration_count")),
+    "guarantee": (CATEGORY_LABELS["guarantee"], ("supplier_name", "deposit_balance", "lot_identity", "refund_deadline",
+                                                   "refund_status", "review_at", "deposit_total")),
+    "deadline": (CATEGORY_LABELS["deadline"], ("deadline_title", "deadline_at", "deadline_status", "deadline_basis", "review_reason")),
+    "supplier_shortage": (CATEGORY_LABELS["supplier_shortage"], ("lot_identity", "supplier_count", "supplier_minimum",
+                                                                 "supplier_missing", "registration_deadline")),
 }
+GROUP_FIELD_LABELS = {**reminder_routing.FIELD_LABELS, "supplier_name": "供应商名称",
+                      "deposit_balance": "未退保证金", "deposit_total": "待退金额合计"}
+DEFAULT_GROUP_FIELDS = (
+    "project_name", "project_number", "purchaser", "stage_name", "planned_at", "supplier_name",
+    "deposit_balance", "lot_identity", "refund_deadline", "refund_status", "review_at", "deposit_total",
+    "deadline_title", "deadline_at", "deadline_status", "review_reason", "supplier_count",
+    "supplier_minimum", "supplier_missing", "registration_deadline",
+)
+MESSAGE_EXAMPLES = {
+    "stage_due": ("开标 · 明日到期", {"stage_name": "开标", "planned_at": "2026-11-28 09:30", "registration_count": 3}, []),
+    "guarantee": ("保证金退还 · 今日截止", {"deposit_total": "4700.00"}, [
+        {"supplier_name": "示例制卡科技有限公司", "deposit_balance": "3000", "refund_deadline": "2026-11-27",
+         "lot_identity": "第 1 包 · 银行卡", "refund_status": "今日到期"},
+        {"supplier_name": "示例智能卡服务有限公司", "deposit_balance": "1700", "refund_deadline": "2026-11-27",
+         "lot_identity": "第 2 包 · 配套服务", "refund_status": "今日到期"},
+    ]),
+    "deadline": ("业务期限 · 待复核", {"deadline_title": "质疑答复", "deadline_at": "2026-11-28 17:00",
+                                    "deadline_status": "需复核", "review_reason": "起算日期已调整"}, []),
+    "supplier_shortage": ("供应商数量不足", {"registration_deadline": "2026-11-28 17:00"},
+                          [{"lot_identity": "第 1 包", "supplier_count": 2, "supplier_minimum": 3, "supplier_missing": 1}]),
+}
+
+
+def group_content_field_options():
+    defaults = set(DEFAULT_GROUP_FIELDS)
+    return [{"key": key, "label": label, "fields": [{"key": f, "label": GROUP_FIELD_LABELS[f], "default": f in defaults}
+                                                   for f in fields]}
+            for key, (label, fields) in GROUP_FIELDS.items()]
+
+
+def project_group_facts(project):
+    return {key: getattr(project, attr, None) for key, attr in (
+        ("project_name", "name"), ("project_number", "number"), ("purchaser", "purchaser"),
+        ("method", "method"), ("year", "year"))}
+
+
+def group_parts(title, facts, rows):
+    """Keep each supplier/scope together and below the shortest platform message limit."""
+    pages = [rows[i:i+3] for i in range(0, len(rows), 3)] or [[]]
+    for index, page in enumerate(pages, 1):
+        suffix = f"（{index}/{len(pages)}）" if len(pages) > 1 else ""
+        yield {"title": title + suffix, "facts": facts, "rows": page, "show_total": index == 1}
 
 
 def webhook_preferences(item):
     def choice(key, allowed, default):
         value = item.get(key)
         return value if isinstance(value, str) and value in allowed else default
+    requested = item.get("content_fields")
+    allowed = dict.fromkeys(field for _, fields in GROUP_FIELDS.values() for field in fields)
+    selected = {value for value in requested if isinstance(value, str)} if isinstance(requested, list) else set(DEFAULT_GROUP_FIELDS)
     return {
+        "content_fields": [field for field in allowed if field in selected],
         "message_style": choice("message_style", ("detail", "compact"), "detail"),
         "title_prefix": " ".join(str(item.get("title_prefix") or "").split())[:24],
         "show_category": bool(item.get("show_category", True)),
@@ -663,16 +721,45 @@ def next_delivery_day(days, moment):
     return day
 
 
-def group_message(options, category, title, summary, created):
+def group_message(options, category, title, summary, created, content=None):
     prefs = webhook_preferences(options)
+    fields = set(prefs["content_fields"])
+    rows = []
+    if content:
+        title = content["title"]
+        def show(field, value):
+            if field in ("deposit_balance", "deposit_total"):
+                return f"¥{Decimal(str(value)):,.2f}"
+            limit = 120 if field == "project_name" else 72 if field == "supplier_name" else 44
+            text_value = " ".join(str(value).split())
+            return text_value if len(text_value) <= limit else text_value[:limit-1] + "…"
+
+        def selected_pairs(keys, values):
+            return [f"{GROUP_FIELD_LABELS[key]}：{show(key, values[key])}" for key in keys
+                    if key in fields and values.get(key) not in ("", None)]
+
+        detail_keys = (*GROUP_FIELDS["common"][1], *GROUP_FIELDS[category][1])
+        facts = content["facts"]
+        if not content.get("show_total", True):
+            facts = {key: value for key, value in facts.items() if key != "deposit_total"}
+        details = selected_pairs(detail_keys, facts)
+        rows = [pairs for row in content["rows"] if (pairs := selected_pairs(GROUP_FIELDS[category][1], row))]
+    else:
+        # Deliveries queued before this upgrade have only a plain text snapshot.
+        details = [v.strip() for v in re.split(r"[｜\n]", summary) if v.strip()]
+        if category in GROUP_FIELDS:
+            labels = {label: key for key, label in GROUP_FIELD_LABELS.items()}
+            labels.update({"确认截止日期": "deadline_at", "原确认截止": "deadline_at", "未退保证金": "deposit_balance"})
+            details = [value for value in details if labels.get(value.partition("：")[0]) in fields]
+            if "project_name" not in fields and title.startswith("【"):
+                title = title.split("】", 1)[0] + "】"
     heading = " · ".join(part for part in (prefs["title_prefix"], title) if part)
-    details = [v.strip() for v in re.split(r"[｜\n]", summary) if v.strip()]
     meta = []
     if prefs["show_category"]:
         meta.append(CATEGORY_LABELS.get(category, "通道测试"))
     if prefs["show_time"]:
         meta.append(str(created).replace("T", " ")[:16])
-    return dict(title=heading, details=details, meta=meta, style=prefs["message_style"])
+    return dict(title=heading, details=details, rows=rows, meta=meta, style=prefs["message_style"])
 
 
 def group_message_markdown(message):
@@ -688,8 +775,10 @@ def group_message_markdown(message):
             label, separator, value = row.partition("：")
             lines.append(f"**{label}**　{value}" if separator and len(label) <= 12 else row)
         body = "\n\n".join(lines)
+    records = "\n\n".join("**" + str(i) + ".** " + "　｜　".join(map(literal, row))
+                            for i, row in enumerate(message.get("rows", []), 1))
     footer = " · ".join(map(literal, message["meta"]))
-    return "\n\n".join(v for v in (body, ("> " + footer) if footer else "") if v)
+    return "\n\n".join(v for v in (body, records, ("> " + footer) if footer else "") if v)
 
 
 def normalize_notification_config(raw: Any) -> dict[str, Any]:
@@ -757,6 +846,7 @@ def record_notification(
     project_id: int | None = None,
     target: dict[str, Any] | None = None,
     now: datetime | None = None,
+    group_content: list[dict] | None = None,
 ) -> bool:
     """Idempotently store in-app notification and enqueue desktop & matching webhook deliveries."""
     runtime = _normalize_ctx(ctx)
@@ -831,30 +921,33 @@ def record_notification(
             continue
         if SEVERITY_RANK[norm_sev] < SEVERITY_RANK[wh["min_severity"]]:
             continue
-        delivery_key = f"{wh['id']}|{event_key}"[:300]
-        db.session.execute(
-            text(
-                "INSERT OR IGNORE INTO notification_channel_deliveries ("
-                "delivery_key, channel_id, channel_type, event_key, category, project_id, title, body, "
-                "status, attempts, next_attempt_at, last_error, created_at"
-                ") VALUES ("
-                ":delivery_key, :channel_id, :channel_type, :event_key, :category, :project_id, :title, :body, "
-                "'pending', 0, :next_at, '', :created_at"
-                ")"
-            ),
-            {
-                "delivery_key": delivery_key,
-                "channel_id": wh["id"],
-                "channel_type": wh["type"],
-                "event_key": str(event_key)[:240],
-                "category": norm_cat,
-                "project_id": pid_val,
-                "title": str(title or "")[:200],
-                "body": str(summary or "")[:2000],
-                "next_at": now_iso,
-                "created_at": now_iso,
-            },
-        )
+        for index, content in enumerate(group_content or [{}]):
+            suffix = f"|part-{index+1}" if index else ""
+            delivery_key = f"{wh['id']}|{event_key}"[:300-len(suffix)] + suffix
+            db.session.execute(
+                text(
+                    "INSERT OR IGNORE INTO notification_channel_deliveries ("
+                    "delivery_key, channel_id, channel_type, event_key, category, project_id, title, body, content_json, "
+                    "status, attempts, next_attempt_at, last_error, created_at"
+                    ") VALUES ("
+                    ":delivery_key, :channel_id, :channel_type, :event_key, :category, :project_id, :title, :body, :content_json, "
+                    "'pending', 0, :next_at, '', :created_at"
+                    ")"
+                ),
+                {
+                    "delivery_key": delivery_key,
+                    "channel_id": wh["id"],
+                    "channel_type": wh["type"],
+                    "event_key": str(event_key)[:240],
+                    "category": norm_cat,
+                    "project_id": pid_val,
+                    "title": str(title or "")[:200],
+                    "body": str(summary or "")[:2000],
+                    "content_json": json.dumps(content,ensure_ascii=False,default=str),
+                    "next_at": now_iso,
+                    "created_at": now_iso,
+                },
+            )
     return bool(in_app_inserted or desktop_inserted)
 
 
@@ -924,6 +1017,10 @@ def _collect_due_events(ctx: Any, now: datetime) -> list[dict[str, Any]]:
             events.append({
                 "event_key": f"stage_due|{p.id}|{st.stage_key}|{today_iso}",
                 "category": "stage_due",
+                "group_content": list(group_parts(f"阶段节点 · {prefix.strip('【】')}", {
+                    **project_group_facts(p), "stage_name": stage_name, "planned_at": time_txt,
+                    "registration_count": len(p.registrations),
+                }, [])),
                 "severity": sev,
                 "title": f"{prefix}{p.name} · {stage_name}",
                 "summary": f"项目编号：{p.number}｜采购人：{p.purchaser or '-'}｜计划时间：{time_txt}",
@@ -986,6 +1083,12 @@ def _collect_due_events(ctx: Any, now: datetime) -> list[dict[str, Any]]:
                                     "event_key": f"deadline_review|{item_id}|{today_iso}",
                                     "category": "deadline",
                                     "severity": "warning",
+                                    "group_content": list(group_parts("业务期限 · 待复核", {
+                                        **project_group_facts(proj), "deadline_title": rule_name,
+                                        "deadline_at": confirmed_raw, "deadline_status": "原期限待复核",
+                                        "deadline_basis": (item.get("rule") or {}).get("basis"),
+                                        "review_reason": item.get("review_reason") or "起算事实或规则已变化",
+                                    }, [])),
                                     "title": f"【需复核】{proj.name} · {rule_name}",
                                     "summary": f"项目编号：{proj.number}｜原确认截止：{due_date.isoformat()}（起算事实或规则已变化，请复核）",
                                     "project_id": pid_int,
@@ -998,6 +1101,11 @@ def _collect_due_events(ctx: Any, now: datetime) -> list[dict[str, Any]]:
                                     "event_key": f"deadline|{item_id}|{today_iso}",
                                     "category": "deadline",
                                     "severity": sev,
+                                    "group_content": list(group_parts(f"业务期限 · {tag}", {
+                                        **project_group_facts(proj), "deadline_title": rule_name,
+                                        "deadline_at": confirmed_raw, "deadline_status": tag,
+                                        "deadline_basis": (item.get("rule") or {}).get("basis"),
+                                    }, [])),
                                     "title": f"【{tag}】{proj.name} · {rule_name}",
                                     "summary": f"项目编号：{proj.number}｜确认截止日期：{due_date.isoformat()}",
                                     "project_id": pid_int,
@@ -1011,6 +1119,10 @@ def _collect_due_events(ctx: Any, now: datetime) -> list[dict[str, Any]]:
                         "event_key": f"deadline_review|{item_id}|{today_iso}",
                         "category": "deadline",
                         "severity": "warning",
+                        "group_content": list(group_parts("业务期限 · 待复核", {
+                            **project_group_facts(proj), "deadline_title": rule_name, "deadline_status": "需复核",
+                            "deadline_basis": (item.get("rule") or {}).get("basis"), "review_reason": review_reason,
+                        }, [])),
                         "title": f"【需复核】{proj.name} · {rule_name}",
                         "summary": f"项目编号：{proj.number}｜{review_reason}",
                         "project_id": pid_int,
@@ -1019,58 +1131,40 @@ def _collect_due_events(ctx: Any, now: datetime) -> list[dict[str, Any]]:
     except Exception:
         pass
 
-    # 3. Guarantee refund deadlines (overdue or due within 1 day with positive balance)
+    # Reuse the same derived, supplier-level obligations used by email.
     try:
-        has_tl = db.session.execute(
-            text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tender_ledgers'")
-        ).first()
-        if has_tl:
-            rows = db.session.execute(
-                text("SELECT project_id, items FROM tender_ledgers WHERE items != '[]'")
-            ).fetchall()
-            for pid_val, raw_items in rows:
-                pid_int = int(pid_val)
-                if pid_int in deleted_pids or pid_int not in proj_map:
-                    continue
-                try:
-                    items = json.loads(raw_items or "[]")
-                except Exception:
-                    continue
-                proj = proj_map[pid_int]
-                for item in items:
-                    if not isinstance(item, dict):
-                        continue
-                    try:
-                        bal = float(item.get("balance") or 0)
-                    except (TypeError, ValueError):
-                        bal = 0.0
-                    if bal <= 0:
-                        continue
-                    dl_raw = str(item.get("deadline") or "").strip()
-                    if not dl_raw:
-                        continue
-                    try:
-                        dl_date = date.fromisoformat(dl_raw[:10])
-                    except ValueError:
-                        continue
-                    diff = (dl_date - today).days
-                    if diff > 1:
-                        continue
-                    reg_id = item.get("registration_id") or item.get("company_name") or "item"
-                    company = str(item.get("company_name") or "供应商")
-                    sev = "urgent" if diff <= 0 else "warning"
-                    tag = f"退保已逾期 {-diff} 天" if diff < 0 else ("今日退保截止" if diff == 0 else "明日退保截止")
-                    events.append({
-                        "event_key": f"guarantee|{pid_int}|{reg_id}|{today_iso}",
-                        "category": "guarantee",
-                        "severity": sev,
-                        "title": f"【{tag}】{proj.name} · {company}",
-                        "summary": f"项目编号：{proj.number}｜未退保证金：¥{bal:,.2f}｜退还截止：{dl_date.isoformat()}",
-                        "project_id": pid_int,
-                        "target": {"view": "project", "project_id": pid_int, "tab": "board"},
-                    })
+        try:
+            import tender_guarantee, guarantee_delivery
+        except ModuleNotFoundError:
+            from . import tender_guarantee, guarantee_delivery
+        cache_dir = Path(runtime.get("DATA_DIR") or ".") / "holiday_calendar"
+        active = {int(row[0]) for row in db.session.execute(
+            text("SELECT project_id FROM tender_ledgers WHERE revision > 0")).all()}
+        obligations = tender_guarantee.reminder_events(db, [p for p in projects if p.id in active], now, cache_dir)
+        for event in guarantee_delivery.aggregate_events(obligations):
+            rows = event["deposit_items"]
+            statuses = {row["refund_status"] for row in rows}
+            review = event["event_type"] == "deposit_review"
+            urgent = not review and any(row.get("refund_deadline") and row["refund_deadline"][:10] <= today_iso for row in rows)
+            suffix = ("待核实" if review else "含逾期" if "已逾期" in statuses
+                      else "今日截止" if urgent else "即将到期")
+            title = f"保证金{'复核' if review else '退还'} · {suffix}"
+            facts = project_group_facts(proj_map[event["project_id"]])
+            facts["deposit_total"] = event["deposit_balance"]
+            events.append({
+                "event_key": event["event_key"],
+                "category": "guarantee",
+                "severity": "urgent" if urgent else "warning",
+                "title": f'{title} · {event["project_name"]}',
+                "summary": f'项目编号：{event["project_number"]}｜待处理 {len(rows)} 条｜未退保证金：¥{Decimal(event["deposit_balance"]):,.2f}',
+                "project_id": event["project_id"],
+                "target": {"view": "project", "project_id": event["project_id"], "tab": "board"},
+                "group_content": list(group_parts(title, facts, rows)),
+            })
     except Exception:
-        pass
+        app = runtime.get("app")
+        if app is not None:
+            app.logger.exception("读取保证金通知明细失败")
 
     # 4. Supplier quantity shortage warnings (within 1 day before registration deadline)
     try:
@@ -1123,6 +1217,11 @@ def _collect_due_events(ctx: Any, now: datetime) -> list[dict[str, Any]]:
             events.append({
                 "event_key": f"supplier_shortage|{p.id}|{today_iso}",
                 "category": "supplier_shortage",
+                "group_content": list(group_parts("供应商数量不足 · 今日截止" if sev == "urgent" else "供应商数量不足",
+                    {**project_group_facts(p), "registration_deadline": snap["deadline"]},
+                    [{"lot_identity": f"{r.get('lot_number') or ''} {r.get('lot_name') or '项目整体'}".strip(),
+                      "supplier_count": r.get("registration_count"), "supplier_minimum": r.get("required_count"),
+                      "supplier_missing": r.get("missing_count")} for r in risks])),
                 "severity": sev,
                 "title": f"{prefix}{p.name}（{len(risks)} 个包供应商不足）",
                 "summary": f"项目编号：{p.number}｜" + "；".join(summary_parts),
@@ -1265,7 +1364,7 @@ def run_notification_dispatch(
         wh_by_id = {wh["id"]: wh for wh in cfg["webhooks"] if wh.get("enabled")}
         pending_rows = db.session.execute(
             text(
-                "SELECT id, channel_id, channel_type, project_id, category, title, body, created_at, attempts "
+                "SELECT id, channel_id, channel_type, project_id, category, title, body, content_json, created_at, attempts "
                 "FROM notification_channel_deliveries "
                 "WHERE channel_type != 'desktop' AND status='pending' AND attempts < 3 "
                 "AND (next_attempt_at IS NULL OR next_attempt_at <= :now_iso) "
@@ -1299,7 +1398,8 @@ def run_notification_dispatch(
                 db.session.execute(text("UPDATE notification_channel_deliveries SET next_attempt_at=:next WHERE id=:id"),
                                    {"next": next_day.isoformat(timespec="seconds"), "id": row["id"]})
                 continue
-            message = group_message(wh, row["category"], row["title"], row["body"], row["created_at"])
+            message = group_message(wh, row["category"], row["title"], row["body"], row["created_at"],
+                                    json.loads(row["content_json"] or "{}"))
             ok, err_msg = send_webhook(
                 wh["type"],
                 url,
@@ -1561,6 +1661,7 @@ def register(app: Any, db: Any, ctx: Any) -> bool:
         return jsonify({
             "config": {**cfg, "webhooks": webhooks_view},
             "categories": [{"key": k, "label": v} for k, v in CATEGORY_LABELS.items()],
+            "content_groups": group_content_field_options(),
             "recent_deliveries": recent,
             "is_desktop": bool(app.config.get("IS_DESKTOP")),
         })
@@ -1718,7 +1819,11 @@ def register(app: Any, db: Any, ctx: Any) -> bool:
         category = data.get("category")
         if not isinstance(category, str) or category not in MESSAGE_EXAMPLES:
             category = "stage_due"
-        return jsonify(group_message(data, category, *MESSAGE_EXAMPLES[category], datetime.now()))
+        title, details, rows = MESSAGE_EXAMPLES[category]
+        facts = {"project_name": "银行卡及配套服务采购项目", "project_number": "示例-001", "purchaser": "示例银行",
+                 "method": "公开招标", "year": "2026", **details}
+        content = next(group_parts(title, facts, rows))
+        return jsonify(group_message(data, category, "", "", datetime.now(), content))
 
     def api_test_notification_channel(channel_id: str):
         if not _is_admin():

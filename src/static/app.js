@@ -3847,6 +3847,60 @@ async function viewAttachment(aid) {
     }
 }
 
+function setupPreviewWindow(overlay) {
+    const panel = overlay.querySelector('.doc-preview-window');
+    if (!panel || panel.dataset.ready) return;
+    panel.dataset.ready = '1';
+    const toolbar = panel.querySelector('.doc-preview-toolbar');
+    const maximize = panel.querySelector('.preview-maximize');
+    const grip = panel.querySelector('.preview-resize');
+    function toggleSize() {
+        const full = panel.classList.toggle('is-maximized');
+        maximize.title = full ? '还原预览窗口' : '最大化预览';
+        maximize.setAttribute('aria-label', maximize.title);
+    }
+    maximize.onclick = toggleSize;
+    toolbar.ondblclick = event => {
+        if (!event.target.closest('button')) toggleSize();
+    };
+
+    function applyBounds(rect, dx, dy, resize) {
+        const width = overlay.clientWidth, height = overlay.clientHeight;
+        const clamp = (value, min, max) => Math.max(Math.min(min, max), Math.min(max, value));
+        const x = resize ? rect.x : clamp(rect.x + dx, 0, width - rect.width);
+        const y = resize ? rect.y : clamp(rect.y + dy, 0, height - rect.height);
+        const w = resize ? clamp(rect.width + dx, 320, width - x) : rect.width;
+        const h = resize ? clamp(rect.height + dy, 200, height - y) : rect.height;
+        for (const [name, value] of Object.entries({x, y, w, h})) {
+            panel.style.setProperty('--preview-' + name, value + 'px');
+        }
+    }
+    toolbar.onpointerdown = event => {
+        const resize = grip.contains(event.target);
+        if (event.button !== 0 || !event.isPrimary || panel.classList.contains('is-maximized')
+            || (!resize && event.target.closest('button'))) return;
+        const rect = panel.getBoundingClientRect();
+        const {clientX, clientY, pointerId} = event;
+        toolbar.setPointerCapture(pointerId);
+        toolbar.onpointermove = move => {
+            if (move.pointerId === pointerId) applyBounds(rect, move.clientX - clientX, move.clientY - clientY, resize);
+        };
+        toolbar.onlostpointercapture = () => { toolbar.onpointermove = null; };
+        event.preventDefault();
+    };
+    grip.onkeydown = event => {
+        const delta = {ArrowLeft:[-16,0], ArrowRight:[16,0], ArrowUp:[0,-16], ArrowDown:[0,16]}[event.key];
+        if (!delta) return;
+        event.preventDefault();
+        applyBounds(panel.getBoundingClientRect(), ...delta, true);
+    };
+    if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(() => {
+            if (overlay.classList.contains('open') && _previewState.luckysheetCreated) window.luckysheet?.resize?.();
+        }).observe(panel);
+    }
+}
+
 /**
  * 打开文档预览模态框
  */
@@ -3925,6 +3979,7 @@ function openDocPreview(att, fileType, aid, localSource = null) {
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeDocPreview(); }
     };
     // 显示模态框
+    setupPreviewWindow(overlay);
     overlay.classList.add('open');
     document.body.style.overflow = 'hidden'; // 防止背景滚动
     if (typeof activateDialogFocus === 'function') activateDialogFocus(overlay, closeDocPreview);
@@ -16393,6 +16448,7 @@ const notificationChannelsState = {
         quiet_start: '22:00',
         quiet_end: '08:00',
     },
+    contentGroups: [],
     categories: [
         {key: 'stage_due', label: '阶段节点提醒'},
         {key: 'guarantee', label: '保证金退还与复核'},
@@ -17025,6 +17081,7 @@ async function loadNotificationChannelsPanel() {
             }
         }
         if (Array.isArray(res?.categories)) notificationChannelsState.categories = res.categories;
+        if (Array.isArray(res?.content_groups)) notificationChannelsState.contentGroups = res.content_groups;
         notificationChannelsState.recentDeliveries = Array.isArray(res?.recent_deliveries) ? res.recent_deliveries : [];
         notificationChannelsState.isDesktop = Boolean(res?.is_desktop);
         notificationChannelsState.loaded = true;
@@ -17127,6 +17184,36 @@ async function saveNotificationChannelsConfig(overrideWebhooks = null) {
     return saveNotificationToggleSettings();
 }
 
+function renderWebhookContentFields(existing, selectedEvents) {
+    const selected = existing?.content_fields && new Set(existing.content_fields);
+    return notificationChannelsState.contentGroups.map(group => {
+        const visible = group.key === 'common' || selectedEvents.has(group.key);
+        return `<fieldset class="nc-content-group" data-nc-content-group="${escHtml(group.key)}" ${visible?'':'hidden'}>
+            <legend>${escHtml(group.label)}</legend><div class="nc-event-grid">${group.fields.map(field =>
+                `<label class="nc-check-option"><input type="checkbox" data-nc-content-field value="${escHtml(field.key)}"
+                ${(selected ? selected.has(field.key) : field.default) ? 'checked' : ''}><span>${escHtml(field.label)}</span></label>`
+            ).join('')}</div></fieldset>`;
+    }).join('');
+}
+
+function updateWebhookContentFields(event) {
+    const editor = event.target.closest('.nc-editor');
+    if (event.target.matches('.nc-ev-cb')) {
+        const enabled = new Set([...editor.querySelectorAll('.nc-ev-cb:checked')].map(input => input.value));
+        editor.querySelectorAll('[data-nc-content-group]').forEach(group => {
+            group.hidden = group.dataset.ncContentGroup !== 'common' && !enabled.has(group.dataset.ncContentGroup);
+        });
+        const sample = document.getElementById('ncWhSample');
+        if (enabled.size && !enabled.has(sample.value)) sample.value = enabled.values().next().value;
+    }
+    if (event.target.matches('[data-nc-content-field]')) {
+        for (const input of editor.querySelectorAll('[data-nc-content-field]')) {
+            if (input.value === event.target.value) input.checked = event.target.checked;
+        }
+    }
+    scheduleGroupPreview();
+}
+
 function openWebhookEditor(channelId = '') {
     if (!notificationChannelsState.loaded) {
         toast('通知通道配置尚未加载完成，请稍候或先重试读取', 'warning');
@@ -17164,7 +17251,7 @@ function openWebhookEditor(channelId = '') {
            <input type="password" id="ncWhSecret" value="" placeholder="${existing?.has_secret ? '留空保持已加密保存的密钥' : '未开启加签可留空'}" autocomplete="new-password">
          </div>
          <details class="nc-advanced" ${existing?.allow_custom_host ? 'open' : ''}><summary>高级连接设置</summary><label class="nc-check-option"><input type="checkbox" id="ncWhCustomHost" ${existing?.allow_custom_host ? 'checked' : ''}><span>允许自定义私有化部署域名（仍强制 HTTPS 且禁止回环与链路本地地址）</span></label></details></fieldset>
-         <fieldset><legend>订阅提醒事件</legend>
+         <fieldset onchange="updateWebhookContentFields(event)"><legend>订阅提醒事件</legend>
            <div class="nc-event-grid">${checks}</div>
          </fieldset>
          <fieldset><legend>发送规则</legend><div class="nc-rule-grid form-group">
@@ -17175,7 +17262,9 @@ function openWebhookEditor(channelId = '') {
            <label>消息样式<select id="ncWhStyle">${selectOptions({detail:'明细卡片',compact:'精简摘要'},existing?.message_style || 'detail')}</select></label>
            <label>标题前缀<input id="ncWhPrefix" maxlength="24" placeholder="例如：采购一部" value="${escHtml(existing?.title_prefix || '')}"></label></div>
            <div class="nc-event-grid"><label class="nc-check-option"><input type="checkbox" id="ncWhCategory" ${existing?.show_category!==false?'checked':''}>事件类别</label>
-           <label class="nc-check-option"><input type="checkbox" id="ncWhTime" ${existing?.show_time!==false?'checked':''}>提醒产生时间</label></div></fieldset></div>
+           <label class="nc-check-option"><input type="checkbox" id="ncWhTime" ${existing?.show_time!==false?'checked':''}>提醒产生时间</label></div></fieldset>
+         <div class="nc-field-options" onchange="updateWebhookContentFields(event)">
+           <h4>消息中显示的信息</h4>${renderWebhookContentFields(existing,selectedEvents)}</div></div>
          <aside class="nc-sample form-group"><label for="ncWhSample">群消息预览</label>
            <select id="ncWhSample" onchange="scheduleGroupPreview()">${selectOptions(Object.fromEntries(notificationChannelsState.categories.map(c=>[c.key,c.label])),[...selectedEvents][0])}</select>
            <article id="ncWhPreview" aria-live="polite">正在生成示例…</article><small>示例数据 · 实际排版随群平台调整</small></aside></div>
@@ -17201,7 +17290,10 @@ function groupMessagePreferences() {
     const input = id => document.getElementById(id);
     return {message_style:input('ncWhStyle').value, title_prefix:input('ncWhPrefix').value.trim(),
         show_category:input('ncWhCategory').checked, show_time:input('ncWhTime').checked,
-        min_severity:input('ncWhSeverity').value, delivery_days:input('ncWhDays').value};
+        min_severity:input('ncWhSeverity').value, delivery_days:input('ncWhDays').value,
+        ...(notificationChannelsState.contentGroups.length ? {
+            content_fields:[...new Set([...document.querySelectorAll('.nc-editor [data-nc-content-field]:checked')].map(el=>el.value))]
+        } : {})};
 }
 
 let groupPreviewTimer, groupPreviewRevision = 0;
@@ -17223,7 +17315,13 @@ function scheduleGroupPreview() {
                     ? `<p><b>${escHtml(value.slice(0,colon))}</b>　${escHtml(value.slice(colon+1))}</p>`
                     : `<p>${escHtml(value)}</p>`;
             });
-            host.innerHTML = `<strong>${escHtml(message.title)}</strong><div>${message.style==='compact'?rows.join(' · '):detailRows.join('')}</div>${message.meta.length?`<footer>${message.meta.map(v=>escHtml(v)).join(' · ')}</footer>`:''}`;
+            const previewRows = (message.rows || []).map(fields =>
+                `<li>${fields.map(field=>`<span>${escHtml(field)}</span>`).join('')}</li>`
+            ).join('');
+            const body = message.style==='compact'?rows.join(' · '):detailRows.join('');
+            host.innerHTML = `<strong>${escHtml(message.title)}</strong>${body?`<div>${body}</div>`:''}
+                ${previewRows?`<ol class="nc-preview-records">${previewRows}</ol>`:''}
+                ${message.meta.length?`<footer>${message.meta.map(v=>escHtml(v)).join(' · ')}</footer>`:''}`;
         } catch(error) {
             if (host.isConnected && revision===groupPreviewRevision) host.textContent = error.message || '暂时无法生成预览';
         }

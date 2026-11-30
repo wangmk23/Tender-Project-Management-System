@@ -289,3 +289,12 @@ body:has(.notif-bell-btn) :is(.view-header-actions,.topbar-right) {
     .reminder-stage-grid label,.reminder-content-grid label {min-height:44px}
     .reminder-stage-grid.reminder-weekday-grid {grid-template-columns:repeat(auto-fit,minmax(68px,1fr))}
 }
+
+
+.nc-field-options {display:grid;gap:10px}
+.nc-field-options h4 {margin:0;color:var(--text)}
+.nc-content-group .nc-event-grid {gap:4px 10px}
+.nc-preview-records {margin:0;padding:0 12px 10px 32px;font-size:.92em}
+.nc-preview-records li {padding:6px 0;border-top:1px solid var(--border)}
+.nc-preview-records li span {display:block;line-height:1.5}
+.nc-preview-records li span:first-child {font-weight:650}

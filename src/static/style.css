@@ -4532,6 +4532,15 @@ body:has(.notif-bell-btn) :is(.view-header-actions,.topbar-right) {
     .reminder-stage-grid.reminder-weekday-grid {grid-template-columns:repeat(auto-fit,minmax(68px,1fr))}
 }
 
+
+.nc-field-options {display:grid;gap:10px}
+.nc-field-options h4 {margin:0;color:var(--text)}
+.nc-content-group .nc-event-grid {gap:4px 10px}
+.nc-preview-records {margin:0;padding:0 12px 10px 32px;font-size:.92em}
+.nc-preview-records li {padding:6px 0;border-top:1px solid var(--border)}
+.nc-preview-records li span {display:block;line-height:1.5}
+.nc-preview-records li span:first-child {font-weight:650}
+
 .special-results {display:grid; gap:12px; color:var(--text); min-width:0}
 .special-results :focus-visible {outline:2px solid var(--primary); outline-offset:2px}
 .special-body {min-width:0; margin:0; padding:0; border:0}
@@ -4560,5 +4569,39 @@ body:has(#specialResultHost, #specialLot, .nc-editor) #modalOverlay {z-index:var
 body:has(#specialResultHost, #specialLot, .nc-editor) #modal {z-index:calc(var(--z-modal) + 1)}
 body:has(#specialResultHost, #specialLot, .nc-editor) #confirmOverlay {z-index:calc(var(--z-modal) + 2)}
 body:has(#specialResultHost, #specialLot, .nc-editor) #confirmDialog {z-index:calc(var(--z-modal) + 3)}
+
+@media screen {
+    #docPreviewOverlay { background:rgba(15,23,42,.46); }
+    .doc-preview-window {
+        --preview-width:min(100%,var(--preview-w,min(92%,1200px)));
+        --preview-height:min(100%,var(--preview-h,86%));
+        position:absolute;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;
+        width:var(--preview-width);height:var(--preview-height);
+        left:clamp(0px,var(--preview-x,calc((100% - var(--preview-width)) / 2)),calc(100% - var(--preview-width)));
+        top:clamp(0px,var(--preview-y,calc((100% - var(--preview-height)) / 2)),calc(100% - var(--preview-height)));
+        border:1px solid var(--calm-divider);border-radius:var(--radius,10px);
+        background:var(--canvas);box-shadow:0 16px 60px rgba(0,0,0,.28);
+    }
+    .doc-preview-window.is-maximized { inset:0;width:100%;height:100%;border:0;border-radius:0; }
+    .doc-preview-window .doc-preview-toolbar {touch-action:none;user-select:none;cursor:move}
+    .doc-preview-window.is-maximized .doc-preview-toolbar {cursor:default}
+    .doc-preview-window .doc-pt-right {flex-shrink:0}
+    .preview-resize {
+        position:absolute;right:0;bottom:0;z-index:3;width:24px;height:24px;padding:0;
+        background:linear-gradient(135deg,transparent 48%,var(--surface-raised) 49%);border:0;
+        color:var(--text2);cursor:nwse-resize;touch-action:none;
+    }
+    .preview-resize::after {
+        content:"";position:absolute;right:4px;bottom:4px;width:10px;height:10px;
+        background:repeating-linear-gradient(135deg,transparent 0 2px,currentColor 3px 4px);
+        clip-path:polygon(100% 0,100% 100%,0 100%);
+    }
+    .doc-preview-window.is-maximized :is(.preview-resize,.maximize-icon),
+    .doc-preview-window:not(.is-maximized) .restore-icon { display:none; }
+    @media(max-width:600px) {
+        .doc-preview-window {--preview-width:min(100%,var(--preview-w,calc(100% - 12px)))}
+        #docPreviewOverlay .doc-pt-badge {display:none}
+    }
+}
 
 /* END GENERATED BUSINESS DEADLINE STYLES */

@@ -171,6 +171,9 @@
     },
     {
       "file": "src/project_manager/static/css/special-results.css"
+    },
+    {
+      "file": "src/project_manager/static/css/preview-window.css"
     }
   ]
 }

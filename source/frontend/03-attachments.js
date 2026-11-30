@@ -520,6 +520,60 @@ async function viewAttachment(aid) {
     }
 }
 
+function setupPreviewWindow(overlay) {
+    const panel = overlay.querySelector('.doc-preview-window');
+    if (!panel || panel.dataset.ready) return;
+    panel.dataset.ready = '1';
+    const toolbar = panel.querySelector('.doc-preview-toolbar');
+    const maximize = panel.querySelector('.preview-maximize');
+    const grip = panel.querySelector('.preview-resize');
+    function toggleSize() {
+        const full = panel.classList.toggle('is-maximized');
+        maximize.title = full ? '还原预览窗口' : '最大化预览';
+        maximize.setAttribute('aria-label', maximize.title);
+    }
+    maximize.onclick = toggleSize;
+    toolbar.ondblclick = event => {
+        if (!event.target.closest('button')) toggleSize();
+    };
+
+    function applyBounds(rect, dx, dy, resize) {
+        const width = overlay.clientWidth, height = overlay.clientHeight;
+        const clamp = (value, min, max) => Math.max(Math.min(min, max), Math.min(max, value));
+        const x = resize ? rect.x : clamp(rect.x + dx, 0, width - rect.width);
+        const y = resize ? rect.y : clamp(rect.y + dy, 0, height - rect.height);
+        const w = resize ? clamp(rect.width + dx, 320, width - x) : rect.width;
+        const h = resize ? clamp(rect.height + dy, 200, height - y) : rect.height;
+        for (const [name, value] of Object.entries({x, y, w, h})) {
+            panel.style.setProperty('--preview-' + name, value + 'px');
+        }
+    }
+    toolbar.onpointerdown = event => {
+        const resize = grip.contains(event.target);
+        if (event.button !== 0 || !event.isPrimary || panel.classList.contains('is-maximized')
+            || (!resize && event.target.closest('button'))) return;
+        const rect = panel.getBoundingClientRect();
+        const {clientX, clientY, pointerId} = event;
+        toolbar.setPointerCapture(pointerId);
+        toolbar.onpointermove = move => {
+            if (move.pointerId === pointerId) applyBounds(rect, move.clientX - clientX, move.clientY - clientY, resize);
+        };
+        toolbar.onlostpointercapture = () => { toolbar.onpointermove = null; };
+        event.preventDefault();
+    };
+    grip.onkeydown = event => {
+        const delta = {ArrowLeft:[-16,0], ArrowRight:[16,0], ArrowUp:[0,-16], ArrowDown:[0,16]}[event.key];
+        if (!delta) return;
+        event.preventDefault();
+        applyBounds(panel.getBoundingClientRect(), ...delta, true);
+    };
+    if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(() => {
+            if (overlay.classList.contains('open') && _previewState.luckysheetCreated) window.luckysheet?.resize?.();
+        }).observe(panel);
+    }
+}
+
 /**
  * 打开文档预览模态框
  */
@@ -598,6 +652,7 @@ function openDocPreview(att, fileType, aid, localSource = null) {
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeDocPreview(); }
     };
     // 显示模态框
+    setupPreviewWindow(overlay);
     overlay.classList.add('open');
     document.body.style.overflow = 'hidden'; // 防止背景滚动
     if (typeof activateDialogFocus === 'function') activateDialogFocus(overlay, closeDocPreview);

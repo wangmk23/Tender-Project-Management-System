@@ -38,10 +38,8 @@ def verify(candidate,digest,licenses,output):
             client=PackagedClient(candidate,Path(folder),'previews',unused_port())
         try:
             client.start()
-            catalog=client.request('GET','/api/procurement-methods')
-            method=next(row for row in catalog['methods'] if row['name']=='公开招标' and row['regime']=='government_procurement')
-            project=client.request('POST','/api/projects',dict(number='E2E-preview-formats',name='隔离附件预览验证',
-                procurement_method_id=method['id'],year=2026));pid=project['id'];attachments=[]
+            pid = client.create_project('公开招标', 'preview-formats')['id']
+            attachments = []
             for kind,name,blob in fixtures():
                 response=client.session.post(client.base_url+f'/api/projects/{pid}/attachments',files={'files':(name,blob,'application/octet-stream')},headers={'X-CSRFToken':client.csrf_token},timeout=25)
                 assert response.status_code==200,response.text
@@ -65,7 +63,7 @@ def verify(candidate,digest,licenses,output):
                         for kind,aid in attachments:
                             page.evaluate('(id)=>viewAttachment(id)',aid)
                             expression={'image':"document.querySelector('#imageViewerContainer img')?.naturalWidth>0",
-                                        'pdf':"document.querySelector('#pdfViewerContainer canvas')?.width>0",
+                                        'pdf':"document.querySelector('#pdfReaderFrame')?.contentDocument?.querySelector('.page canvas')?.width>0",
                                         'word':"document.getElementById('docxViewerContainer').textContent.includes('隔离文档预览正文')",
                                         'excel':"_previewState.luckysheetCreated && JSON.stringify(luckysheet.getAllSheets()).includes('隔离表格值')"}[kind]
                             page.wait_for_function(expression,timeout=30000)
@@ -74,8 +72,19 @@ def verify(candidate,digest,licenses,output):
                                     node => node.getClientRects().length && getComputedStyle(node).opacity!=='0'
                                 ) && document.querySelector('#luckysheetTableContent')?.width>0""",timeout=30000)
                             page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
-                            bounds=page.locator('#docPreviewOverlay .doc-preview-modal').bounding_box() if page.locator('#docPreviewOverlay .doc-preview-modal').count() else page.locator('#docPreviewOverlay').bounding_box()
-                            assert bounds and bounds['x']>=-1 and bounds['x']+bounds['width']<=width+1,(kind,bounds,width)
+                            panel = page.locator('.doc-preview-window')
+                            bounds = panel.bounding_box()
+                            assert bounds and bounds['x'] >= 0 and bounds['x'] + bounds['width'] <= width + 1
+                            assert 0 < bounds['height'] < 900
+                            grip = panel.locator('.preview-resize')
+                            grip.focus()
+                            grip.press('ArrowUp')
+                            resized = panel.bounding_box()
+                            assert resized['height'] == bounds['height'] - 16
+                            panel.get_by_role('button', name='最大化预览').click()
+                            assert panel.bounding_box() == dict(x=0,y=0,width=width,height=900)
+                            panel.get_by_role('button', name='还原预览窗口').click()
+                            assert panel.bounding_box() == resized
                             page.screenshot(path=str(output/f'{kind}-{theme}-{width}.png'))
                             page.evaluate('closeDocPreview()')
                             assert page.locator('#docPreviewOverlay.open').count()==0
