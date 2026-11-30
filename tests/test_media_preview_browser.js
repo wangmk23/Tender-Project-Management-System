@@ -335,9 +335,11 @@ test('four themes at 1440 and 390 preserve readable, bounded media controls and 
             await open(page, kind);await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
             const measured = await page.evaluate(() => {
                 const skin = document.querySelector('video-skin,audio-skin'); const button = skin.shadowRoot.querySelector('media-play-button');
-                const toolbar = [...document.querySelectorAll('.doc-pt-right button')].map(node => ({width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height,label:node.getAttribute('aria-label')}));
+                const panel = document.querySelector('.doc-preview-window').getBoundingClientRect();
+                const grip = document.querySelector('.preview-resize').getBoundingClientRect();
+                const toolbar = [...document.querySelectorAll('.doc-pt-right button:not(.preview-resize)')].map(node => ({width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height,label:node.getAttribute('aria-label')}));
                 const controls=[...skin.shadowRoot.querySelectorAll('[role="button"]')].filter(node=>!node.disabled && node.getClientRects().length && getComputedStyle(node).visibility!=='hidden').map(node=>({tag:node.localName,label:node.getAttribute('aria-label'),width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height}));
-                return {width:innerWidth, scroll:document.documentElement.scrollWidth, playerWidth:skin.getBoundingClientRect().width, button:button.getBoundingClientRect().toJSON(), toolbar, controls,
+                return {width:innerWidth, scroll:document.documentElement.scrollWidth, playerWidth:skin.getBoundingClientRect().width, button:button.getBoundingClientRect().toJSON(), toolbar, controls, grip:grip.toJSON(), panel:panel.toJSON(),
                     heading:document.querySelector('.media-preview-caption h2').getBoundingClientRect().toJSON()};
             });
             metrics.push({theme,width,kind,...measured});
@@ -345,7 +347,11 @@ test('four themes at 1440 and 390 preserve readable, bounded media controls and 
             assert.ok(measured.playerWidth <= width, JSON.stringify(measured));
             if (width === 390) {
                 assert.ok(measured.button.height >= 44 && measured.button.width >= 44, JSON.stringify(measured.button));
+                assert.equal(measured.toolbar.length, 4);
                 assert.ok(measured.toolbar.every(item => item.height >= 44 && item.width >= 44));
+                assert.ok(measured.grip.width >= 24 && measured.grip.height >= 24);
+                assert.ok(Math.abs(measured.grip.right - measured.panel.right) <= 2);
+                assert.ok(Math.abs(measured.grip.bottom - measured.panel.bottom) <= 2);
                 assert.ok(measured.controls.every(item => item.height >= 44 && item.width >= 44),JSON.stringify(measured.controls));
             }
             await page.screenshot({path:path.join(evidence, `${theme}-${width}-${kind}.png`), fullPage:true});
