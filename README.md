@@ -1,18 +1,10 @@
 # 招标项目管理系统
 
-Tender Project Management System · Windows 桌面应用
+给招标代理机构和内部采购团队的 Windows 桌面工具。打开一个采购包，就能查看当前阶段、经办待办和供应商参与情况，继续跟进保证金退还与资料归档。
 
-面向招标采购代理机构与内部采购团队，将项目台账、供应商资料、流程节点、保证金和归档资料集中管理。
+**[下载 v5.10.8 Windows 完整包](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.8-public/procurement-project-manager-v5.10.8-public-windows.zip)** · [最新稳定发行](https://github.com/wangmk23/Tender-Project-Management-System/releases/latest) · [首次部署与授权](docs/usage.md) · [功能文档](docs/README.md)
 
-**[下载完整包](https://github.com/wangmk23/Tender-Project-Management-System/releases/tag/v5.10.8-public) · [使用说明](docs/usage.md) · [功能文档](docs/README.md) · [更新日志](CHANGELOG.md)**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/workspace-v5.8.33-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/workspace-v5.8.33-light.png">
-  <img alt="v5.8.33 项目工作区：当前阶段、待办、进行中与已完成事项，使用虚构演示数据" src="docs/screenshots/workspace-v5.8.33-light.png" width="1366">
-</picture>
-
-*v5.8.33 界面，截图均使用虚构项目和模拟资料。[查看日期时间选择、手机布局及更多界面](docs/screenshots/README.md)。*
+![招标项目管理系统宣传图。左侧是采购经办场景，右侧为使用演示数据的项目工作区。](docs/showcase/cover.png)
 
 ## 下载与使用
 
@@ -34,6 +26,19 @@ Tender Project Management System · Windows 桌面应用
 本版使用与升级边界见[采购方式与界面偏好](docs/procurement-methods.md)。
 
 **已有私有授权部署请使用对应兼容成品。** GitHub 公开包使用自建密钥，不能直接替换原授权部署。升级或迁移步骤见[使用说明](docs/usage.md)。
+
+<details>
+<summary>查看公开演示截图（浅色、深色及手机布局）</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/workspace-v5.8.33-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/workspace-v5.8.33-light.png">
+  <img alt="v5.8.33 项目工作区：当前阶段、待办、进行中与已完成事项，使用虚构演示数据" src="docs/screenshots/workspace-v5.8.33-light.png" width="1366">
+</picture>
+
+*v5.8.33 界面，截图均使用虚构项目和模拟资料。[查看日期时间选择、手机布局及更多界面](docs/screenshots/README.md)。*
+
+</details>
 
 ## 主要功能
 
@@ -71,6 +76,11 @@ Tender Project Management System · Windows 桌面应用
 
 ## 开放范围与许可
 
-**本产品由 AI 编制。** 仓库公开可编辑的前端、后端扩展、授权工具及构建工具；历史核心后端仍以编译运行时提供，不能仅凭本仓库从零构建完整应用。二次构建需要公开发布的脱敏 Windows 运行时，详见[源码与运行时边界](docs/source-boundaries.md)。
+**本产品由 AI 编制。** 公开仓库提供[独立应用入口](src/project_manager/standalone_app.py)和[公开版纯源码构建脚本](tools/build_open_source.py)。历史运行时的二次构建流程见[源码与运行时边界](docs/source-boundaries.md)。每个发行包的版本、配套工具和校验值以对应 Release 为准。
 
 原创代码采用 [MIT License](LICENSE)；第三方库与运行依赖保留各自许可及版权，见[第三方声明](THIRD_PARTY_NOTICES.md)。
+
+
+## 同一作者的另一个项目
+
+需要控制会议现场的投影画面？[ProjEZ](https://github.com/wangmk23/ProjEZ) 可以冻结观众屏，让主控电脑继续操作。
