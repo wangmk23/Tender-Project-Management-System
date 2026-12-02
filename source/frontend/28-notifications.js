@@ -99,7 +99,7 @@ function ensureNotificationShell() {
         btn.setAttribute('aria-expanded', 'false');
         btn.setAttribute('aria-controls', 'notificationDrawer');
         btn.title = '消息通知中心';
-        btn.innerHTML = `<svg class="notif-bell-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span id="notifBellBadge" class="notif-bell-badge" hidden>0</span>`;
+        btn.innerHTML = `<svg class="workspace-icon notif-bell-icon" data-name="notifications" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16c2-2 2-4 2-6a6 6 0 0 1 12 0c0 2 0 4 2 6l.5 1H3.5Z" fill="#CEE0EE" stroke="#305C82"/><path d="M10 20c1 2 3 2 4 0" fill="none" stroke="#305C82"/></svg><span id="notifBellBadge" class="notif-bell-badge" hidden>0</span>`;
         btn.addEventListener('click', () => toggleNotificationDrawer(btn));
         userBtn.parentNode.insertBefore(btn, userBtn);
         syncNotificationBellOffset();
@@ -275,6 +275,7 @@ function openNotificationDrawer(trigger) {
     if (backdrop) backdrop.hidden = false;
     if (drawer) {
         drawer.hidden = false;
+        drawer.classList.add('open');
         mountNotificationDrawer();
         if (typeof activateDialogFocus === 'function') {
             activateDialogFocus(drawer, () => closeNotificationDrawer());
@@ -304,7 +305,10 @@ function closeNotificationDrawer({restoreFocus = true} = {}) {
         notificationCenterState.docKeyHandler = null;
     }
     if (backdrop) backdrop.hidden = true;
-    if (drawer) drawer.hidden = true;
+    if (drawer) {
+        drawer.hidden = true;
+        drawer.classList.remove('open');
+    }
     updateNotificationBellBadge();
     if (drawer && typeof releaseDialogFocus === 'function') {
         releaseDialogFocus(drawer, {restoreFocus});
@@ -499,6 +503,9 @@ async function openNotificationTarget(nid) {
         await selectProject(pid);
         let tab = String(target.tab || 'board');
         let stageKey = String(target.stage_key || '');
+        if (!stageKey && target.module === 'deposit_refund' && typeof stageKeyForModule === 'function') {
+            stageKey = stageKeyForModule('deposit_refund', currentProject) || '';
+        }
         // Legacy fallback: map nonexistent 'registrations' tab to the board + registration stage slide
         if (tab === 'registrations') {
             tab = 'board';

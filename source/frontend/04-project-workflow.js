@@ -106,15 +106,15 @@ function renderInfo() {
             ↩️ 本项目是 <strong>${escHtml(p.second_tender_source.number)}</strong> 的二次/重新招标项目
             <button class="btn btn-secondary btn-sm" onclick="goToSecondTender(${p.second_tender_source.id})">查看来源项目</button>
         </div>` : ''}
-        <section class="deadline-project-entry"><strong>业务期限</strong><p>选择适用规则，独立管理公告、质疑等期限。</p><button type="button" class="btn btn-secondary" onclick="showDeadlineProjectSettings(${Number(p.id)})">期限适用规则</button> ${typeof renderDeadlineEntry==='function'?renderDeadlineEntry(p):''}</section>
+        <section class="deadline-project-entry"><strong>业务期限</strong><button type="button" class="btn btn-secondary" onclick="showDeadlineProjectSettings(${Number(p.id)})">期限适用规则</button> ${typeof renderDeadlineEntry==='function'?renderDeadlineEntry(p):''}</section>
         <div class="form-group"><label for="infoName">项目名称</label><input id="infoName" value="${escHtml(p.name)}"></div>
         <div class="form-group"><label for="infoNumber">项目编号</label><input id="infoNumber" value="${escHtml(p.number)}"></div>
         <div class="form-group"><label for="infoPurchaser">采购人</label><input id="infoPurchaser" value="${escHtml(p.purchaser)}"></div>
         <div class="form-group"><label for="infoPrepareOwner">文件编制负责人</label><input id="infoPrepareOwner" value="${escHtml(p.prepare_owner)}" placeholder="编制人姓名"></div>
         <div class="form-group"><label for="infoReviewOwner">文件审核负责人</label><input id="infoReviewOwner" value="${escHtml(p.review_owner)}" placeholder="审核人姓名"></div>
         <div class="form-group"><label for="infoMethod">采购方式</label>
-            <select id="infoMethod" aria-describedby="infoMethodHint">${procurementSelectOptions(p,'change')}</select><button type="button" class="btn btn-secondary btn-sm" data-project-info-save onclick="saveProjectInfo({syncMethodFlow:true})">同步所选方式流程</button> <button type="button" class="btn btn-secondary btn-sm" onclick="showProjectWorkflowEditor(currentProject.id)">调整本项目流程</button>
-            <p id="infoMethodHint" class="settings-note">更换方式或同步前会预览影响。同方式普通保存保留本项目流程；同步会一并保存信息页草稿，原完成和跳过记录将保留。</p>
+            <select id="infoMethod" aria-describedby="infoMethodHint">${procurementSelectOptions(p,'change')}</select><details class="method-controls"><summary>流程设置</summary><button type="button" class="btn btn-secondary btn-sm" data-project-info-save onclick="saveProjectInfo({syncMethodFlow:true})">同步所选方式流程</button> <button type="button" class="btn btn-secondary btn-sm" onclick="showProjectWorkflowEditor(currentProject.id)">调整本项目流程</button>
+            <p id="infoMethodHint" class="settings-note">更换方式或同步前会预览影响。同方式普通保存保留本项目流程；同步会一并保存信息页草稿，原完成和跳过记录将保留。</p></details>
         </div>
         <div class="form-group"><label for="infoBudget">预算金额</label><input id="infoBudget" value="${escHtml(p.budget)}"></div>
         <div class="form-group"><label for="infoYear">年度</label><input id="infoYear" type="number" value="${p.year}"></div>
@@ -466,28 +466,43 @@ async function migrateAllStageChecklistDefaults(projects = allProjects) {
 }
 window.migrateAllStageChecklistDefaults = migrateAllStageChecklistDefaults;
 
+function stageChecklistSummary(items) {
+    const done = items.filter(x=>x.completed).length;
+    const requiredPending = items.filter(x=>x.required && !x.completed).length;
+    return `${done}/${items.length}${requiredPending ? ` · ${requiredPending}项必检未完成` : ''}`;
+}
 function renderStageChecklist(stage) {
     const items = stage.checklist || [];
     if(!items.length)return `<div class="stage-checklist-empty"><button type="button" class="btn btn-sm" onclick="addChecklistItem()">+ 添加阶段检查项</button></div>`;
-    const done = items.filter(x=>x.completed).length;
-    const requiredPending = items.filter(x=>x.required && !x.completed).length;
     const rows = items.map(item=>`<div class="checklist-row ${item.completed?'done':''}"><label><input type="checkbox" ${item.completed?'checked':''} onchange="toggleStageChecklist(${item.id},this.checked,this)"><span>${escHtml(item.title)}</span>${item.required?'<b title="完成阶段前必须勾选">必检</b>':'<small>可选</small>'}</label><div><button class="icon-text-btn" onclick="editChecklistItem(${item.id})" title="设置">设置</button>${item.is_custom?`<button class="icon-text-btn danger" onclick="deleteChecklistItem(${item.id})" title="删除">删除</button>`:''}</div></div>`).join('');
-    return `<div class="stage-checklist"><div class="form-subhead"><span>阶段检查清单 <small>${done}/${items.length}${requiredPending?` · ${requiredPending}项必检未完成`:''}</small></span><button type="button" class="btn btn-xs" onclick="addChecklistItem()">+ 添加</button></div>${rows||'<div class="biz-none">暂无检查项</div>'}</div>`;
+    return `<div class="stage-checklist"><div class="form-subhead"><span>阶段检查清单 <small data-checklist-summary>${stageChecklistSummary(items)}</small></span><button type="button" class="btn btn-xs" onclick="addChecklistItem()">+ 添加</button></div>${rows}</div>`;
 }
 async function toggleStageChecklist(id, completed, control) {
     const project = currentProject, key = editingStageKey;
     const item = project?.stages?.find(stage => stage.key === key)?.checklist?.find(row => row.id === id);
     if (control?.disabled) return;
     if (control) control.disabled = true;
+    const editor = control?.closest('.stage-editor');
+    const request = api('PUT', `/api/projects/${project.id}/stage-checklist/${id}`, {completed});
+    if (editor) (editor.checklistWrites ??= new Set()).add(request);
     try {
-        await api('PUT', `/api/projects/${project.id}/stage-checklist/${id}`, {completed});
-        if (currentProject?.id !== project.id || editingStageKey !== key) return;
-        await refreshProject();
-        if (currentProject?.id === project.id && editingStageKey === key) openStageSlide(key);
+        const saved = await request;
+        if (currentProject?.id !== project.id) return;
+        const items = currentProject.stages.find(stage => stage.key === key)?.checklist || [];
+        const target = items.find(row => row.id === id);
+        if (target) Object.assign(target, {completed}, saved);
+        if (control?.isConnected && editingStageKey === key) {
+            control.closest('.checklist-row')?.classList.toggle('done', completed);
+            const summary = editor?.querySelector('[data-checklist-summary]');
+            if (summary) summary.textContent = stageChecklistSummary(items);
+        }
     } catch (error) {
         if (control?.isConnected) control.checked = !!item?.completed;
         toast('检查项未保存：' + error.message, 'error');
-    } finally { if (control?.isConnected) control.disabled = false; }
+    } finally {
+        editor?.checklistWrites?.delete(request);
+        if (control?.isConnected) control.disabled = false;
+    }
 }
 function addChecklistItem(){showModal('添加检查项',`<div class="modal-form"><div class="form-group"><label>检查内容</label><input id="checkTitle"></div><label class="inline-check"><input type="checkbox" id="checkRequired"> 设为必检项</label></div>`,async()=>{const title=document.getElementById('checkTitle').value.trim();if(!title){toast('请填写检查内容','warning');return false;}await api('POST',`/api/projects/${currentProject.id}/stage-checklist`,{stage_key:editingStageKey,title,required:document.getElementById('checkRequired').checked});closeModal();await refreshProject();openStageSlide(editingStageKey);});}
 function editChecklistItem(id){const s=currentProject.stages.find(x=>x.key===editingStageKey);const item=(s.checklist||[]).find(x=>x.id===id);if(!item)return;showModal('检查项设置',`<div class="modal-form">${item.is_custom?`<div class="form-group"><label>检查内容</label><input id="checkEditTitle" value="${escHtml(item.title)}"></div>`:`<p>${escHtml(item.title)}</p>`}<label class="inline-check"><input type="checkbox" id="checkEditRequired" ${item.required?'checked':''}> 阶段完成前必须检查</label><div class="form-group"><label>备注</label><textarea id="checkEditNotes" rows="2">${escHtml(item.notes||'')}</textarea></div></div>`,async()=>{const data={required:document.getElementById('checkEditRequired').checked,notes:document.getElementById('checkEditNotes').value.trim()};if(item.is_custom)data.title=document.getElementById('checkEditTitle').value.trim();await api('PUT',`/api/projects/${currentProject.id}/stage-checklist/${id}`,data);closeModal();await refreshProject();openStageSlide(editingStageKey);});}
@@ -526,11 +541,11 @@ function openStageSlide(key) {
     if(typeof captureElectronicDrafts==='function')captureElectronicDrafts();
 function renderStageBidResults(p) {
     const online=typeof hasInlineOnlineBidding==='function' && hasInlineOnlineBidding(p);
-    const packages=online && !(p.lots || []).length?'':`<section class="biz-sec"><div class="biz-bar"><span>项目包/标段</span><button class="btn btn-xs btn-primary" aria-label="新增项目包或标段" onclick="showLotForm()">+</button></div><div class="biz-body">${(p.lots || []).map(l=>`<div class="biz-row"><span>${escHtml(l.lot_number)} ${escHtml(l.lot_name)} ${l.budget?'¥'+l.budget.toLocaleString():''}</span><a href="javascript:void(0)" onclick="showLotForm(${l.id})">编辑</a></div>`).join('') || '<div class="biz-none">暂无包/标段</div>'}</div></section>`;
+    const packages=online && !(p.lots || []).length?'':`<section class="biz-sec"><div class="biz-bar"><span>项目包/标段</span><button class="btn btn-xs btn-primary" aria-label="新增项目包或标段" onclick="showLotForm()">新增采购包</button></div><div class="biz-body">${(p.lots || []).map(l=>`<div class="biz-row"><span>${escHtml(l.lot_number)} ${escHtml(l.lot_name)} ${l.budget?'¥'+l.budget.toLocaleString():''}</span><a href="javascript:void(0)" onclick="showLotForm(${l.id})">编辑</a></div>`).join('') || '<div class="biz-none">暂无包/标段</div>'}</div></section>`;
     const label=isOnlineProcurementProject(p)?'成交':'中标';
     const specialRows=typeof specialResultStageRows==='function' && !online ? specialResultStageRows(p) : '';
     const specialAction=online?'':'<button type="button" class="btn btn-xs btn-secondary" onclick="showSpecialResultForm()">特殊结果登记</button>';
-    return packages+`<section class="biz-sec"><div class="biz-bar"><span>${label}结果</span>${specialAction}${online?'':'<button class="btn btn-xs btn-primary" aria-label="新增中标或成交结果" onclick="showBidResultForm()">+</button>'}</div><div class="biz-body">${(p.bid_results || []).map(b=>`<div class="biz-row"><span>${escHtml(winningSupplierLabel(p,b))} ${b.lot_number?'['+escHtml(b.lot_number)+']':''} ${b.winning_amount!==null&&b.winning_amount!==undefined&&b.winning_amount!==''?'¥'+b.winning_amount.toLocaleString():escHtml(b.discount_rate || '')} ${b.is_shortlisted?'[入围]':''}</span><a href="javascript:void(0)" onclick="showBidResultForm(${b.id})">编辑</a></div>`).join('') + specialRows || `<div class="biz-none">${online?'请先核对平台结果并完成竞价，成交记录会同时登记。':'暂无'+label+'结果'}</div>`}</div></section>`;
+    return packages+`<section class="biz-sec"><div class="biz-bar"><span>${label}结果</span>${specialAction}${online?'':`<button class="btn btn-xs btn-primary" onclick="showBidResultForm()">登记${label}结果</button>`}</div><div class="biz-body">${(p.bid_results || []).map(b=>`<div class="biz-row"><span>${escHtml(winningSupplierLabel(p,b))} ${b.lot_number?'['+escHtml(b.lot_number)+']':''} ${b.winning_amount!==null&&b.winning_amount!==undefined&&b.winning_amount!==''?'¥'+b.winning_amount.toLocaleString():escHtml(b.discount_rate || '')} ${b.is_shortlisted?'[入围]':''}</span><a href="javascript:void(0)" onclick="showBidResultForm(${b.id})">编辑</a></div>`).join('') + specialRows || `<div class="biz-none">${online?'请先核对平台结果并完成竞价，成交记录会同时登记。':'暂无'+label+'结果'}</div>`}</div></section>`;
 }
 
 function renderStagePublicationLink(stage, project) {
@@ -550,8 +565,9 @@ function renderStagePublicationLink(stage, project) {
     }
     const s = p.stages.find(st => st.key === key);
     if (!s) return;
-    if (!p.tender_guarantee && typeof loadTenderGuarantee === 'function' &&
-        ['bid_opening','evaluation','online_bidding','deposit_refund','bid_results','result_publication'].some(module=>stageHasModule(s,module,p))) {
+    const refund = stageHasModule(s,'deposit_refund',p);
+    if (!refund && !p.tender_guarantee && typeof loadTenderGuarantee === 'function' &&
+        ['bid_opening','evaluation','online_bidding','deposit_refund','bid_results','result_publication','archive'].some(module=>stageHasModule(s,module,p))) {
         return loadTenderGuarantee(p).then(()=>{if(currentProject?.id===p.id)openStageSlide(key);}).catch(error=>toast(error.message,'error'));
     }
     if(typeof electronicStageKind==='function' && electronicStageKind(s,p) && !p.electronic_tender){
@@ -563,9 +579,8 @@ function renderStagePublicationLink(stage, project) {
     const completion = stageTimestampParts(s.completed_at || s.completed_date);
     const planning = stageTimestampParts(s.planned_at);
     const quotation=typeof onlineBiddingStageKind==='function' && onlineBiddingStageKind(s,p)==='quotation';
-    const refund = stageHasModule(s,'deposit_refund',p);
     const html = `
-        ${refund && typeof renderGuaranteeSection==='function' ? renderGuaranteeSection(p) : ''}
+        ${refund && typeof renderGuaranteeSection==='function' ? `<div data-refund-feedback role="status">${p.tender_guarantee ? '' : '正在读取保证金台账…'}</div><div data-refund-ledger>${p.tender_guarantee ? renderGuaranteeSection(p) : ''}</div>` : ''}
         ${refund?'<details class="online-stage-general refund-stage-general"><summary>阶段状态、计划与备注</summary>':''}
         ${quotation?`<details class="online-stage-general"><summary>${s.completed?'阶段记录与更正（撤销核对）':'阶段计划、时间与备注'}</summary>${s.completed?'<p class="settings-note">更正报价前请填写更正原因，再取消下方完成状态以撤销核对。原成交记录会保留；如公示或后续阶段已确认，请先处理后续确认。</p>':''}`:''}
         <div class="form-group" ${quotation && !s.completed?'hidden':''}>
@@ -586,7 +601,7 @@ function renderStagePublicationLink(stage, project) {
                         <span class="toggle-slider toggle-warning"></span>
                     </div>
                     <span class="toggle-label" id="stageSkippedLabel">${s.skipped ? '<span data-ui-icon="⚠️"></span> 已跳过' : '不适用此阶段'}</span>
-                    <span class="toggle-desc">${stageHasModule(s, 'deposit_refund', p) ? '无需保证金时可跳过' : '不适用时可跳过'}</span>
+                    <span class="toggle-desc">${stageHasModule(s, 'deposit_refund', p) ? '无需保证金时可跳过' : ''}</span>
                 </div>
             </div>
         </div>
@@ -612,18 +627,18 @@ function renderStagePublicationLink(stage, project) {
         ${stageHasModule(s, 'checklist', p) ? renderStageChecklist(s) : ''}
         ${renderStagePublicationLink(s,p)}
         ${typeof electronicStageKind==='function' && electronicStageKind(s,p)==='opening' ? renderElectronicOpening(p) : ''}
-        ${(stageHasModule(s,'bid_opening',p)||stageHasModule(s,'evaluation',p)||stageHasModule(s,'online_bidding',p)||stageHasModule(s,'result_publication',p)||stageHasModule(s,'bid_results',p)) && typeof renderParticipationSection==='function' ? renderParticipationSection(p,s) : ''}
-        ${refund && typeof renderParticipationSection==='function' ? renderParticipationSection(p,s) : ''}
+        ${!refund && (stageHasModule(s,'bid_opening',p)||stageHasModule(s,'evaluation',p)||stageHasModule(s,'online_bidding',p)||stageHasModule(s,'result_publication',p)||stageHasModule(s,'bid_results',p)) && typeof renderParticipationSection==='function' ? renderParticipationSection(p,s) : ''}
+        ${refund && typeof renderParticipationSection==='function' ? `<div data-refund-roster>${p.tender_guarantee ? renderParticipationSection(p,s) : ''}</div>` : ''}
         ${isOnlineProcurementProject(p) && typeof renderOnlineBiddingInline === 'function' ? renderOnlineBiddingInline(s, p) : ''}
         ${(()=>{
             var h="";
             if(stageHasModule(s,"clarification",p))h+=renderClarificationSection(p);
             if(stageHasModule(s,"bid_opening",p))h+=renderLotResponseSection(p);
-            if(stageHasModule(s,"registration",p) && !(typeof isElectronicTender==='function'&&isElectronicTender(p)))h+=`<div class="biz-sec"><div class="biz-bar"><span>供应商报名</span><span style="display:inline-flex;gap:6px;align-items:center"><select id="regExportScope" class="mini-select" style="width:110px;height:24px;font-size:12px"><option value="current">当前项目</option><option value="all">全部项目</option></select><button class="btn btn-xs" onclick="exportRegistrations()">导出</button><button class="btn btn-xs" onclick="showRegistrationImportDialog()">导入</button></span><button class="btn btn-xs btn-primary" aria-label="新增供应商报名" onclick="showRegistrationForm()">+</button></div><div class="biz-body">${(p.registrations||[]).length?p.registrations.map(r=>{const m=r.registration_method||'线上报名';const isOnline=m==='线上报名';const mTag=`<span style="font-size:11px;padding:1px 6px;border-radius:8px;margin-right:4px;${isOnline?'background:#e6f4ea;color:#1a7f37':'background:#e8f0fe;color:#1a56c4'}">${isOnline?'线上报名':'现场报名/线下报名'}</span>`;const atts=(r.attachments||[]);const attHtml=atts.length?`<div class="biz-attach">${atts.map(a=>`<span class="att-chip"><span data-ui-icon='📎'></span> ${escHtml(a.filename)} <a href="javascript:void(0)" onclick="downloadAttachment(${a.id})" title="下载"><span data-ui-icon="⬇"></span></a>${(a.is_image||a.is_pdf||['doc','docx','xls','xlsx'].includes(a.extension||''))?`<a href="javascript:void(0)" onclick="viewAttachment(${a.id})" title="预览"><span data-ui-icon='👁'></span></a>`:''}<a href="javascript:void(0)" onclick="deleteAttachment(${a.id})" title="删除" style="color:var(--danger)"><span data-ui-icon='🗑'></span></a></span>`).join('')}</div>`:'';return `<div class="biz-row"><span>${mTag}${escHtml(r.company_name)} ${r.lot_number?"["+escHtml(r.lot_number)+"]":""}</span><a href="javascript:void(0)" onclick="showRegistrationForm(${r.id})">编辑</a> <a href="javascript:void(0)" onclick="deleteRegistration(${r.id})" style="color:var(--danger)">删除</a></div>${registrationMemberSummaryHtml(r)}${attHtml}${typeof renderOnlineRegistrationSlot === 'function' ? renderOnlineRegistrationSlot(r,p) : ''}`;}).join(""):"<div class=\"biz-none\">暂无报名记录</div>"}</div></div>`;
+            if(stageHasModule(s,"registration",p) && !(typeof isElectronicTender==='function'&&isElectronicTender(p)))h+=`<div class="biz-sec"><div class="biz-bar"><span>供应商报名</span><span style="display:inline-flex;gap:6px;align-items:center"><select id="regExportScope" class="mini-select" style="width:110px;height:24px;font-size:12px"><option value="current">当前项目</option><option value="all">全部项目</option></select><button class="btn btn-xs" onclick="exportRegistrations()">导出</button><button class="btn btn-xs" onclick="showRegistrationImportDialog()">导入</button></span><button class="btn btn-xs btn-primary" aria-label="新增供应商报名" onclick="showRegistrationForm()">新增报名</button></div><div class="biz-body">${(p.registrations||[]).length?p.registrations.map(r=>{const m=r.registration_method||'线上报名';const isOnline=m==='线上报名';const mTag=`<span style="font-size:11px;padding:1px 6px;border-radius:8px;margin-right:4px;${isOnline?'background:#e6f4ea;color:#1a7f37':'background:#e8f0fe;color:#1a56c4'}">${isOnline?'线上报名':'现场报名/线下报名'}</span>`;const atts=(r.attachments||[]);const attHtml=atts.length?`<div class="biz-attach">${atts.map(a=>`<span class="att-chip"><span data-ui-icon='📎'></span> ${escHtml(a.filename)} <a href="javascript:void(0)" onclick="downloadAttachment(${a.id})" title="下载"><span data-ui-icon="⬇"></span></a>${(a.is_image||a.is_pdf||['doc','docx','xls','xlsx'].includes(a.extension||''))?`<a href="javascript:void(0)" onclick="viewAttachment(${a.id})" title="预览"><span data-ui-icon='👁'></span></a>`:''}<a href="javascript:void(0)" onclick="deleteAttachment(${a.id})" title="删除" style="color:var(--danger)"><span data-ui-icon='🗑'></span></a></span>`).join('')}</div>`:'';return `<div class="biz-row"><span>${mTag}${escHtml(r.company_name)} ${r.lot_number?"["+escHtml(r.lot_number)+"]":""}</span><a href="javascript:void(0)" onclick="showRegistrationForm(${r.id})">编辑</a> <a href="javascript:void(0)" onclick="deleteRegistration(${r.id})" style="color:var(--danger)">删除</a></div>${registrationMemberSummaryHtml(r)}${attHtml}${typeof renderOnlineRegistrationSlot === 'function' ? renderOnlineRegistrationSlot(r,p) : ''}`;}).join(""):"<div class=\"biz-none\">暂无报名记录</div>"}</div></div>`;
             if(stageHasModule(s,"bid_results",p)||stageHasModule(s,"result_publication",p))h+=renderStageBidResults(p);
             if(stageHasModule(s,"winning_notice",p))h+=`<div class="biz-sec"><div class="biz-bar"><span>${isOnlineProcurementProject(p)?'成交通知书领取':'中标通知书领取'}</span><button class="btn btn-xs btn-primary" aria-label="新增通知书领取记录" onclick="showNoticeForm()">+</button></div><div class="biz-body">${(p.notice_deliveries||[]).length?p.notice_deliveries.map(n=>`<div class="biz-row"><span>${escHtml(n.supplier_name)} ${n.lot_number?"["+escHtml(n.lot_number)+"]":""} <b>${escHtml(n.delivery_method || '')}</b></span><a href="javascript:void(0)" onclick="showNoticeForm(${n.id})">编辑</a></div>`).join(""):`<div class="biz-none">暂无${isOnlineProcurementProject(p)?'成交通知书':'中标通知书'}</div>`}</div></div>`;
             if(stageHasModule(s,"service_fee",p))h+=`<div class="biz-sec"><div class="biz-bar"><span>服务费发票</span><button class="btn btn-xs btn-primary" aria-label="新增服务费发票" onclick="showInvoiceForm()">+</button></div><div class="biz-body">${(p.service_fee_invoices||[]).length?p.service_fee_invoices.map(i=>`<div class="biz-row"><span>${escHtml(i.invoice_number||"发票")} ${i.lot_number?"["+escHtml(i.lot_number)+"]":""} ${i.amount?"¥"+i.amount.toLocaleString():""}</span><a href="javascript:void(0)" onclick="showInvoiceForm(${i.id})">编辑</a></div>`).join(""):"<div class=\"biz-none\">暂无发票</div>"}</div></div>`;
-            if(stageHasModule(s,"archive",p))h+=renderArchiveCatalogSection(p);
+            if(stageHasModule(s,"archive",p))h+=(typeof guaranteeReviewNotice === 'function' ? guaranteeReviewNotice(p,true) : '')+renderArchiveCatalogSection(p);
             if(stageHasModule(s,"result_publication",p))h+=renderComplaintSection(p);
             return h?`<div style="margin-top:12px;padding-top:8px;border-top:1px solid var(--border-light)">${h}</div>`:"";
         })()}
@@ -633,6 +648,7 @@ function renderStagePublicationLink(stage, project) {
     openSlide(`${sd.icon} 编辑阶段 - ${sd.name}`, `<div class="stage-editor ${quotation?'online-quotation-editor':''}">${typeof renderDeadlineEntry==='function'?renderDeadlineEntry(p,s):''}${content}<div id="stageQuantityCard" aria-live="polite"></div><div class="stage-editor-actions">${actions}</div></div>`);
     const editor = document.querySelector?.('#slideBody .stage-editor');
     if (editor) editor.recordVersion = s.record_version;
+    if (refund && typeof refreshRefundStageLedger === 'function') void refreshRefundStageLedger(p, s, editor);
     if (isOnlineProcurementProject(p) && typeof loadOnlineBiddingInline === 'function') loadOnlineBiddingInline(s,p);
     if(typeof loadStageQuantityCard==='function')loadStageQuantityCard(p,s);
     if(typeof initElectronicCutoff==='function')initElectronicCutoff();
@@ -640,7 +656,11 @@ function renderStagePublicationLink(stage, project) {
 
 async function saveStageFromSlide({onlineDraft=false}={}) {
     if (!currentProject || !editingStageKey) return false;
+    const editor = document.querySelector?.('#slideBody .stage-editor');
+    const pid = currentProject.id, key = editingStageKey;
+    if (editor?.checklistWrites?.size) await Promise.allSettled(editor.checklistWrites);
     if(typeof saveElectronicQuotes==='function' && !await saveElectronicQuotes({silent:true}))return false;
+    if (currentProject?.id !== pid || editingStageKey !== key || editor !== document.querySelector?.('#slideBody .stage-editor')) return false;
     if (currentProject.is_terminated) { toast('项目已关闭，无法保存阶段', 'error'); return false; }
     const isSkipped = document.getElementById('stageSkipped').checked;
     const completed = onlineDraft ? !!currentProject.stages.find(stage=>stage.key===editingStageKey)?.completed : isSkipped ? true : document.getElementById('stageCompleted').checked;
@@ -659,7 +679,6 @@ async function saveStageFromSlide({onlineDraft=false}={}) {
         skipped: isSkipped,
         notes: document.getElementById('stageNotes').value,
     };
-    const editor = document.querySelector?.('#slideBody .stage-editor');
     if (editor?.recordVersion !== undefined) data.record_version = editor.recordVersion;
     if (!isSkipped) {
         data.completed_date = completedValue?.slice(0,10) || null;
@@ -673,17 +692,16 @@ async function saveStageFromSlide({onlineDraft=false}={}) {
         const el = document.getElementById(id);
         if (el) data[field] = el.value.trim();
     }
-    const pid=currentProject.id, key=editingStageKey;
     const fields=[...(document.querySelectorAll?.('#onlineBiddingInline input,#onlineBiddingInline select,[data-online-review] input,[data-online-review] select') || [])].map(el=>[el.id,el.value]);
     const signature=JSON.stringify([pid,key,onlineDraft,data,fields]);
     const active=saveStageFromSlide.active;
     if(active) {
-        if(active.signature===signature)return active.promise;
-        await active.promise;
-        if(currentProject?.id!==pid || editingStageKey!==key)return false;
+        if(active.editor===editor && active.signature===signature)return active.promise;
+        const saved = await active.promise;
+        if((active.editor===editor && !saved) || currentProject?.id!==pid || editingStageKey!==key || editor!==document.querySelector?.('#slideBody .stage-editor'))return false;
         return saveStageFromSlide({onlineDraft});
     }
-    const job={signature};
+    const job={signature,editor};
     saveStageFromSlide.active=job;
     job.promise=(async()=>{
         try {

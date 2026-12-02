@@ -1119,6 +1119,9 @@ def register(app, db, runtime):
         )
 
     def request_page():
+        token = request.cookies.get(_DEVICE_COOKIE)
+        if token and service.authorize_device(request.remote_addr, token):
+            return redirect("/")
         lookup = request.cookies.get(_LOOKUP_COOKIE)
         state = {"status": "new"}
         if lookup:

@@ -23,7 +23,7 @@ function renderElectronicRegistration(p){
             <option value="true" ${selected==='true'?'selected':''}>有效（达到最低参与要求）</option>
             <option value="false" ${selected==='false'?'selected':''}>无效（未达到最低参与要求）</option></select></div>`;
     }).join('');
-    return `<section class="biz-sec electronic-tender-section" data-electronic-registration="${Number(p.id)}"><div class="biz-bar"><span>报名有效性</span></div><div class="biz-body"><p data-electronic-cutoff>报名截止（北京时间）：${escHtml(electronicCutoffLabel(e))}</p><p data-electronic-availability>${ready?'请按平台结果确认是否达到最低供应商参与要求。':'报名截止后核对平台结果。'}</p>${rows}<div data-electronic-error role="alert" hidden></div><button type="button" class="btn btn-primary" data-electronic-count-save data-account-permission="edit_projects" ${ready?'':'hidden'} onclick="saveElectronicRegistration()">确认结果并完成报名阶段</button></div></section>`;
+    return `<section class="biz-sec electronic-tender-section" data-electronic-registration="${Number(p.id)}"><div class="biz-bar"><span>报名有效性</span></div><div class="biz-body"><p data-electronic-cutoff>报名截止（北京时间）：${escHtml(electronicCutoffLabel(e))}</p><p data-electronic-availability>${ready?'请按平台结果确认是否达到最低供应商参与要求。':'报名截止后核对平台结果。'}</p>${rows}<div data-electronic-error role="alert" hidden></div><button type="button" class="btn btn-primary" data-electronic-count-save data-account-permission="edit_projects" ${ready?'':'hidden disabled'} onclick="saveElectronicRegistration()">确认结果并完成报名阶段</button></div></section>`;
 }
 function renderElectronicOpening(p){
     const e=p.electronic_tender||{},quotes=e.quotes||{},draft=electronicDrafts.get(`${p.id}:opening`);
@@ -43,14 +43,21 @@ function initElectronicCutoff({rebind=true}={}){
     if(rebind)initElectronicDrafts();
     clearTimeout(electronicCutoffTimer);const p=currentProject,host=document.querySelector('[data-electronic-registration]');if(!p||!host)return;
     const e=p.electronic_tender||{},ready=electronicDeadlinePassed(e);
-    host.querySelectorAll('[data-electronic-count]').forEach(el=>el.disabled=!ready);
-    const button=host.querySelector('[data-electronic-count-save]');if(button)button.hidden=!ready;
+    const mayEdit = typeof hasAccountPermission !== 'function' || hasAccountPermission('edit_projects');
+    const locked = !ready || !mayEdit || saveElectronicRegistration.pending;
+    host.querySelectorAll('[data-electronic-count]').forEach(el=>el.disabled=!!locked || !!el.dataset.accessDisabled);
+    const button=host.querySelector('[data-electronic-count-save]');
+    if(button){button.hidden=!ready;button.disabled=!!locked || !!button.dataset.accessDisabled;}
     const message=host.querySelector('[data-electronic-availability]');if(message&&ready)message.textContent='报名已截止，请核对后确认有效性。';
     if(!ready&&e.cutoff)electronicCutoffTimer=setTimeout(()=>{if(currentProject?.id===p.id&&host.isConnected)initElectronicCutoff({rebind:false});},Math.min(60000,Math.max(100,Date.parse(e.cutoff)-Date.now()+50)));
 }
 async function saveElectronicRegistration(){
     if(saveElectronicRegistration.pending)return false;
     const p=currentProject,host=document.querySelector('[data-electronic-registration]');if(!p||!host||String(p.id)!==host.dataset.electronicRegistration)return false;
+    if (!electronicDeadlinePassed(p.electronic_tender)) {
+        electronicError('请在报名截止后核对各采购包的结果。');
+        return false;
+    }
     const results=[];
     for(const field of host.querySelectorAll('[data-electronic-count]')){
         if(!['true','false'].includes(field.value)){electronicError('请先核对各采购包的报名有效性。');return false;}
@@ -64,7 +71,7 @@ async function saveElectronicRegistration(){
     try{
         const result=await api('PUT',`/api/projects/${p.id}/electronic-tender/registration`,{revision:e.revision,record_version:e.record_version,results,confirm_shortage:shortages.length>0});
         p.electronic_tender=result;electronicDrafts.delete(`${p.id}:registration`);fields.forEach(el=>el.dataset.savedValue=el.value.trim());host.electronicState=result;if(currentProject?.id===p.id&&host.isConnected){closeSlide();await refreshProject();toast(shortages.length?'已登记报名有效性并标记流标':'报名有效性已登记，开标阶段再登记供应商与报价','success');}return true;
-    }catch(error){if(currentProject?.id===p.id&&host.isConnected)electronicError(error.message,error,'registration');return false;}finally{saveElectronicRegistration.pending=false;fields.forEach(el=>el.disabled=!electronicDeadlinePassed(e));}
+    }catch(error){if(currentProject?.id===p.id&&host.isConnected)electronicError(error.message,error,'registration');return false;}finally{saveElectronicRegistration.pending=false;if(host.isConnected)initElectronicCutoff({rebind:false});}
 }
 async function saveElectronicQuotes({silent=false}={}){
     const p=currentProject,host=document.querySelector('[data-electronic-opening]');if(!p||!host||String(p.id)!==host.dataset.electronicOpening)return true;

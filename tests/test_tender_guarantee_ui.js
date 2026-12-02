@@ -1,6 +1,35 @@
 'use strict';
 const test=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm');
 const {JSDOM}=require(process.env.PM_JSDOM_MODULE||'jsdom');
+
+test('opening a cached refund stage refreshes the ledger without replacing a draft or another project',async()=>{
+    const {c,dom}=setup();
+    const doc=dom.window.document;
+    doc.querySelector('main').innerHTML='<aside id="slidePanel" class="open"><div class="stage-editor"><textarea></textarea><div data-refund-feedback></div><div data-refund-ledger>旧台账</div><div data-refund-roster></div></div></aside>';
+    const editor=doc.querySelector('.stage-editor'), draft=editor.querySelector('textarea');
+    const old=c.currentProject;
+    const fresh=JSON.parse(JSON.stringify(old.tender_guarantee));
+    fresh.revision++;
+    fresh.items[0].supplier_name='更新后可核对的供应商';
+    let resolve;
+    c.api=()=>new Promise(r=>{resolve=r;});
+    const pending=c.refreshRefundStageLedger(old,old.stages[0],editor);
+    draft.value='正在编辑的备注';
+    c.currentProject={...old};
+    resolve(fresh);
+    await pending;
+    assert.equal(c.currentProject.tender_guarantee.revision,fresh.revision);
+    assert.match(editor.querySelector('[data-refund-ledger]').textContent,/更新后可核对的供应商/);
+    assert.equal(editor.querySelector('textarea'),draft);
+    assert.equal(draft.value,'正在编辑的备注');
+    const second=c.refreshRefundStageLedger(c.currentProject,old.stages[0],editor);
+    c.currentProject={id:99};
+    resolve({...fresh,revision:fresh.revision+1,items:[]});
+    await second;
+    assert.equal(c.currentProject.tender_guarantee,undefined);
+    assert.match(editor.querySelector('[data-refund-ledger]').textContent,/更新后可核对的供应商/);
+    dom.window.close();
+});
 function setup(){const dom=new JSDOM('<main></main>'), calls=[];const ledger={revision:2,data:{confirmed:true,records:[{registration_id:1,participation:'submitted',validity:'valid',deposit_status:'paid',deposit_amount:'100',refunded_amount:'30',handling:'hold',handling_reason:'待核对',review_at:'2026-10-20'}],rules:[{id:'keep',enabled:false}]},policy:{strict_results:true},items:[{registration_id:1,supplier_name:'<img src=x>',balance:'70.00',deadline:'2026-10-21T17:00',status:'hold',basis:'待核对'}]};const c=vm.createContext({document:dom.window.document,currentProject:{id:9,registrations:[{id:1,company_name:'<img src=x>',lot_id:2},{id:3,company_name:'其他',lot_id:null}],lots:[{id:2,lot_name:'采购包二'}],stages:[{key:'contract',name:'委托协议'}],tender_guarantee:ledger},editingStageKey:'open',escHtml:x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),api:async(method,url,body)=>{calls.push({method,url,body});return ledger;},showModal:(title,html,save)=>{dom.window.document.querySelector('main').innerHTML=html;c.save=save;},toast:()=>{},closeModal:()=>{},refreshProject:async()=>{},openStageSlide:()=>{},confirmDialog:async()=>true});const file=__dirname+'/../source/frontend/18-tender-guarantee.js';if(fs.existsSync(file))vm.runInContext(fs.readFileSync(file,'utf8'),c);return {c,dom,calls};}
 test('strict results require confirmed submitted valid exact same lot; history keeps choices',()=>{const {c}=setup();assert.equal(typeof c.tenderEligibleRegistration,'function');assert.equal(c.tenderEligibleRegistration(c.currentProject,c.currentProject.registrations[0],2),true);assert.equal(c.tenderEligibleRegistration(c.currentProject,c.currentProject.registrations[0],null),false);c.currentProject.tender_guarantee.data.stale=true;assert.equal(c.tenderEligibleRegistration(c.currentProject,c.currentProject.registrations[0],2),false);c.currentProject.tender_guarantee.policy.strict_results=false;assert.equal(c.tenderEligibleRegistration(c.currentProject,c.currentProject.registrations[0],2),true);});
 

@@ -116,7 +116,14 @@ async function confirmFlowFormClose(form,owner){
 async function showProjectWorkflowEditor(projectId){
     showModal('调整本项目流程','<p role="status">正在读取项目流程…</p>');const loading=document.getElementById('modalBody').firstElementChild;
     try{
-        const p=await api('GET',`/api/projects/${projectId}`);if(document.getElementById('modalBody').firstElementChild!==loading)return false;
+        const [p, catalog] = await Promise.all([
+            api('GET', `/api/projects/${projectId}`),
+            systemSettings?.stage_module_catalog?.length ? systemSettings.stage_module_catalog
+                : api('GET', '/api/procurement-methods').then(data => data.stage_module_catalog),
+        ]);
+        if(document.getElementById('modalBody').firstElementChild!==loading)return false;
+        if (!Array.isArray(catalog) || !catalog.length) throw new Error('业务模块目录未能载入，请重新打开项目流程。');
+        systemSettings = {...systemSettings, stage_module_catalog: catalog};
         const form=projectFlowForm={id:p.id,state:createStageEditorState((p.stages||[]).filter(s=>!s.template_removed).map(s=>({id:s.key||s.id,name:s.name,icon:s.icon||'📌',modules:s.modules||legacyClientStageModules(s.key)}))),preview:null,saving:false,closed:false};
         showModal('调整本项目流程',`<p class="settings-note">仅调整本项目。已完成阶段和有业务依赖的阶段受保护；请先预览影响，再确认保存。</p><div id="flowError" class="form-error" role="alert" hidden></div><div id="projectFlowStages">${renderStageEditor(form.state)}</div><section id="flowPreview" aria-live="polite"></section><div class="settings-actions"><button class="btn btn-secondary" onclick="previewProjectWorkflow(this)">预览调整</button><button id="flowCommit" class="btn btn-primary" onclick="commitProjectWorkflow(this)" disabled>确认保存</button></div>`,null,{wide:true,beforeClose:()=>confirmFlowFormClose(form,'project')});
         form.host=document.getElementById('projectFlowStages');return true;

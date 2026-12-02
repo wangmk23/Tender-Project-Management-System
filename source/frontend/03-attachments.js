@@ -1151,7 +1151,10 @@ function loadPDFPreview(aid, sessionVersion = _previewState.sessionVersion) {
         if (!isAttachmentPreviewSessionCurrent(sessionVersion) || event.origin !== window.location.origin
             || event.source !== frame.contentWindow || event.data?.type !== 'pm-pdf-reader'
             || event.data.session !== String(sessionVersion)) return;
-        if (event.data.event === 'ready') {
+        if (event.data.event === 'password') {
+            clearTimeout(reader.timeout);
+            loading.style.display = 'none';
+        } else if (event.data.event === 'ready') {
             clearTimeout(reader.timeout);
             _previewState.totalPages = Number(event.data.pages) || 0;
             loading.style.display = 'none';
@@ -1592,12 +1595,23 @@ async function loadExcelPreview(aid, sessionVersion = _previewState.sessionVersi
             data: luckysheetData,
             plugins: [],
             showtoolbar: false,
+            showtoolbarConfig: {findAndReplace: true},
             showinfobar: false,
             showsheetbar: true,
+            showsheetbarConfig: {add: false, menu: false, sheet: true},
+            sheetRightClickConfig: {delete: false, copy: false, rename: false, color: false, hide: false, move: false},
+            sheetFormulaBar: false,
+            cellRightClickConfig: {
+                copy: true, copyAs: false, paste: false, insertRow: false, insertColumn: false,
+                deleteRow: false, deleteColumn: false, deleteCell: false, hideRow: false, hideColumn: false,
+                rowHeight: false, columnWidth: false, clear: false, matrix: false, sort: false, filter: false,
+                chart: false, image: false, link: false, data: false, cellFormat: false,
+            },
             enableAddRow: false,   // 只读模式
             enableAddBackTop: false,
             userInfo: false,
-            showstatisticBar: false,
+            showstatisticBar: true,
+            showstatisticBarConfig: {count: false, view: false, zoom: true},
             forceCalculation: false,
             allowEdit: false,
             hook: {
@@ -1765,6 +1779,9 @@ function renameAttachment(aid) {
 
 
 async function deleteAttachment(aid) {
+    const projectId = currentProject?.id;
+    const key = editingStageKey;
+    const stageEditor = document.querySelector('#slidePanel.open .stage-editor');
     const att = (currentProject?.attachments || []).find(item => item.id === aid);
     const fileName = att?.filename || '该附件';
     const confirmed = await confirmDialog(
@@ -1780,7 +1797,8 @@ async function deleteAttachment(aid) {
         await api('DELETE', `/api/attachments/${aid}`);
         toast(`🗑️ 已删除：${fileName}`, 'success');
         await refreshProject();
-        if (editingStageKey) openStageSlide(editingStageKey);
+        if (stageEditor && currentProject?.id === projectId && editingStageKey === key
+            && document.querySelector('#slidePanel.open .stage-editor') === stageEditor) openStageSlide(key);
     }
     catch (error) {
         console.error('删除附件失败:', error);

@@ -459,7 +459,7 @@ function showRegistrationForm(id) {
     _registrationMemberDraft = normalizeConsortiumMembers(r?.consortium_members);
     if (bidderType === 'consortium' && !_registrationMemberDraft.length) _registrationMemberDraft.push({company_name:''});
     const lotOptions = registrationLotOptions(p, r);
-    const regMethod = r ? (r.registration_method || '线上报名') : '线上报名';
+    const regMethod = r ? (r.registration_method || '线上报名') : '现场报名/线下报名';
     const isOnline = regMethod === '线上报名';
     const html = `<div class="modal-form" id="registrationForm">
         <div class="form-group"><label for="regLotId">所属包</label><select id="regLotId">${lotOptions}</select></div>
@@ -470,7 +470,7 @@ function showRegistrationForm(id) {
             <div id="regConsortiumRows">${renderConsortiumMemberRows(_registrationMemberDraft)}</div>
             <small>成员资料分别填写，报名附件仍由牵头单位统一登记。最多20个成员；联合体只计一家报名。</small>
         </div>
-        <div class="form-group"><label for="regMethod">报名方式</label><select id="regMethod" onchange="document.getElementById('regAttachWrap').style.display=this.value==='线上报名'?'block':'none'"><option value="现场报名/线下报名" ${regMethod==='现场报名/线下报名'||regMethod==='现场报名'||regMethod==='线下报名'?'selected':''}>现场报名/线下报名</option><option value="线上报名" ${regMethod==='线上报名'?'selected':''}>线上报名（需上传扫描件）</option></select></div>
+        <div class="form-group"><label for="regMethod">报名方式</label><select id="regMethod" onchange="document.getElementById('regAttachWrap').style.display=this.value==='线上报名'?'block':'none'"><option value="现场报名/线下报名" ${regMethod==='现场报名/线下报名'||regMethod==='现场报名'||regMethod==='线下报名'?'selected':''}>现场报名/线下报名</option><option value="线上报名" ${regMethod==='线上报名'?'selected':''}>线上报名</option></select></div>
         <div class="form-group"><label for="regAddress">公司地址</label><input id="regAddress" value="${escHtml(r ? r.company_address : '')}"></div>
         <div class="form-group"><label for="regLegal">法定代表人</label><input id="regLegal" value="${escHtml(r ? r.legal_representative : '')}"></div>
         <div class="form-group"><label for="regManager">投标负责人</label><input id="regManager" value="${escHtml(r ? r.bid_manager : '')}"></div>
@@ -479,7 +479,7 @@ function showRegistrationForm(id) {
         <div class="form-group"><label for="regDate">获取日期</label><input type="date" id="regDate" value="${r && r.acquisition_date ? r.acquisition_date : ''}"></div>
         <div class="form-group"><label for="regNotes">备注</label><textarea id="regNotes" rows="2">${escHtml(r ? r.notes : '')}</textarea></div>
         <div id="regAttachWrap" style="display:${isOnline ? 'block' : 'none'}">
-        <div class="form-group"><label for="regFiles">报名登记资料（扫描件附件）</label><input type="file" id="regFiles" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.zip,.rar"></div>
+        <div class="form-group"><label for="regFiles">报名扫描件（选填）</label><input type="file" id="regFiles" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.zip,.rar"></div>
         ${id && (r.attachments||[]).length ? `<div class="form-group"><label>已上传附件</label><div class="file-chips">${(r.attachments||[]).map(a=>`<span class="chip"><span data-ui-icon='📎'></span> ${escHtml(a.filename)} <a href="javascript:void(0)" onclick="downloadAttachment(${a.id})">下载</a></span>`).join('')}</div></div>` : ''}
         </div>
     </div>`;
@@ -632,7 +632,7 @@ async function exportRegistrations() {
 }
 
 function downloadImportTemplate(kind) {
-    const projectQuery = kind === 'registrations' && currentProject?.id
+    const projectQuery = ['registrations','decrypted-suppliers'].includes(kind) && currentProject?.id
         ? `&project_id=${encodeURIComponent(currentProject.id)}`
         : '';
     const url = `/api/import/templates?kind=${kind}${projectQuery}${isDesktopApp() ? '&save=1' : ''}`;
@@ -702,9 +702,12 @@ function showProjectImportDialog() {
 function showRegistrationImportDialog() {
     const p = currentProject;
     if (!p) return;
-    showModal('导入供应商报名', `
+    const decrypted = typeof isElectronicTender === 'function' && isElectronicTender(p);
+    const template = decrypted ? 'decrypted-suppliers' : 'registrations';
+    const instructions = decrypted ? '按包号填写已解密的公司名称或联合体牵头单位，联合体成员可在第二张表填写。导入后在开标阶段登记报价。' : '模板支持单独投标、联合体成员、所属包、报名方式及全部联系人字段；公司名称或联合体牵头单位为必填。';
+    showModal(decrypted ? '导入解密供应商' : '导入供应商报名', `
         <div class="modal-form">
-            <p class="biz-none" style="color:var(--text3)">当前项目：${escHtml(p.name || p.number)}。模板支持单独投标、联合体成员、所属包、报名方式及全部联系人字段；公司名称或联合体牵头单位为必填。<a href="javascript:void(0)" onclick="downloadImportTemplate('registrations')"><span data-ui-icon='📄'></span> 下载导入模板</a></p>
+            <p class="biz-none" style="color:var(--text3)">当前项目：${escHtml(p.name || p.number)}。${instructions}<a href="javascript:void(0)" onclick="downloadImportTemplate('${template}')"><span data-ui-icon='📄'></span> 下载导入模板</a></p>
             <div class="form-group"><label for="registrationImportFile">选择文件</label><input type="file" id="registrationImportFile" accept=".xlsx"></div>
         </div>
     `, async () => {
@@ -848,7 +851,7 @@ function renderComplaintSection(p) {
             <div style="margin-top:2px"><a href="javascript:void(0)" onclick="showComplaintProcess(${c.id})"><b>查看办理过程</b></a>　${actions}</div>
         </div>`;
     }).join('') : "<div class=\"biz-none\">暂无质疑/投诉</div>";
-    return `<div class="biz-sec"><div class="biz-bar"><span>质疑与投诉</span><button class="btn btn-xs btn-primary" aria-label="新增质疑或投诉" onclick="showComplaintForm()">+</button></div><div class="biz-body">${rows}</div></div>`;
+    return `<div class="biz-sec"><div class="biz-bar"><span>质疑与投诉</span><button class="btn btn-xs btn-primary" onclick="showComplaintForm()">登记质疑或投诉</button></div><div class="biz-body">${rows}</div></div>`;
 }
 
 function complaintStatusTag(status) {

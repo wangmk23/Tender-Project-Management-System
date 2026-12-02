@@ -3979,6 +3979,25 @@ body:has(#slidePanel.open, #modal.open) #toast {
 
 /* 4. Apply token ladder to Overview, Sidebar, and Project Header */
 .sidebar { z-index: var(--z-navigation); }
+#sidebarBackdrop { z-index:calc(var(--z-navigation) - 1); }
+#slideBackdrop { z-index:calc(var(--z-drawer) - 1); }
+#slidePanel { z-index:var(--z-drawer); }
+#modalOverlay, #batchAdvanceOverlay { z-index:var(--z-modal); }
+#modal, #batchAdvanceDialog { z-index:calc(var(--z-modal) + 1); }
+.image-preview-overlay, #docPreviewOverlay { z-index:calc(var(--z-modal) + 2); }
+#confirmOverlay, #reasonOverlay, #renameOverlay { z-index:calc(var(--z-modal) + 3); }
+#confirmDialog, #reasonDialog, #renameDialog { z-index:calc(var(--z-modal) + 4); }
+.toast { z-index:var(--z-toast); pointer-events:none; }
+.toast button, .toast a { pointer-events:auto; }
+.stage-editor [data-electronic-count-save][hidden] { display:none; }
+@media (max-width:767px) {
+    .task-table-scroll .tasks-table {overflow:visible;min-width:44rem}
+    .task-table-scroll .tasks-table :is(th,td):first-child {
+        position:sticky; left:0; z-index:1; min-width:6rem; max-width:8rem; white-space:normal;
+        background:var(--control-surface-solid,var(--canvas)); color:var(--text);
+        box-shadow:1px 0 var(--border);
+    }
+}
 .sidebar-list-pager { z-index: var(--z-sticky); font-size: var(--font-size-xs); }
 .sidebar-filters .filter-chip { border-radius: var(--radius-pill); font-size: var(--font-size-xs); }
 .sidebar-project { border-radius: var(--radius-md); }
@@ -4239,6 +4258,8 @@ body:has(#slidePanel.open, #modal.open) #toast {
     .rb-filter-chip, .rb-item-actions button, .rb-header-actions button {min-height: 44px;}
     .rb-search-wrap {max-width: none;flex-basis: 100%;}
 }
+.rb-more summary {cursor:pointer;padding:6px;color:var(--text2)}
+.rb-more[open] button {margin-top:4px}
 
 /* Multi-channel notification bell, drawer, and webhook config cards — semantic tokens across all four themes. */
 .notif-bell-btn {
@@ -4565,10 +4586,6 @@ body:has(.notif-bell-btn) :is(.view-header-actions,.topbar-right) {
 .special-checks {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:5px 10px}
 .special-checks label {padding:4px 8px; border:1px solid var(--border); border-radius:var(--radius-sm)}
 .special-checks label:has(:checked) {border-color:var(--primary); background:var(--surface2)}
-body:has(#specialResultHost, #specialLot, .nc-editor) #modalOverlay {z-index:var(--z-modal)}
-body:has(#specialResultHost, #specialLot, .nc-editor) #modal {z-index:calc(var(--z-modal) + 1)}
-body:has(#specialResultHost, #specialLot, .nc-editor) #confirmOverlay {z-index:calc(var(--z-modal) + 2)}
-body:has(#specialResultHost, #specialLot, .nc-editor) #confirmDialog {z-index:calc(var(--z-modal) + 3)}
 
 @media screen {
     #docPreviewOverlay { background:rgba(15,23,42,.46); }
@@ -4601,6 +4618,219 @@ body:has(#specialResultHost, #specialLot, .nc-editor) #confirmDialog {z-index:ca
     @media(max-width:600px) {
         .doc-preview-window {--preview-width:min(100%,var(--preview-w,calc(100% - 12px)))}
         #docPreviewOverlay .doc-pt-badge {display:none}
+    }
+}
+
+@scope (:root:not([data-theme]), :root[data-theme="default"]) {
+/* 默认浅色主题 */
+#sidebar {
+  background: #eff4f7; color: #263647; border-right: 1px solid #dce4e9;
+  box-shadow: none;
+}
+#sidebar .sidebar-header, #sidebar .sidebar-footer, #sidebar .sidebar-search,
+#sidebar .sidebar-section-title, #sidebar .sidebar-nav {background: transparent; border-color: #dde5ea}
+#sidebar .logo {color: #203245; font-weight: 650; letter-spacing: .02em}
+#sidebar .sidebar-settings-btn, #sidebar .sidebar-close {background: transparent; color: #415568; border-color: transparent}
+#sidebar input, #sidebar select {background: #fbfdff; color: #263647; border: 1px solid #c9d6de; box-shadow: none; border-radius: 6px; color-scheme: light}
+#sidebar input::placeholder {color: #586d7c}
+#sidebar .sidebar-filter-scope, #sidebar .sidebar-section-title, #sidebar .project-pct {color: #526779}
+#sidebar .filter-chip {background: transparent; border: 1px solid transparent; color: #475e70; border-radius: 5px; box-shadow: none}
+#sidebar .filter-chip:is(:hover,.active) {background: #dde9f3; color: #174e89; border-color: transparent}
+#sidebar .nav-item, #sidebar .sidebar-project {position: relative; color: #273b49; background: transparent; border: 1px solid transparent; border-radius: 6px; box-shadow: none}
+#sidebar .nav-item:hover, #sidebar .sidebar-project:hover {background: #e5edf2}
+#sidebar .nav-item.active, #sidebar .sidebar-project.active {background: #dfe9ef; border-color: transparent}
+#sidebar .nav-item.active::before, #sidebar .sidebar-project.active::before {content: ''; position: absolute; left: 0; top: 24%; bottom: 24%; width: 3px; height:auto; border-radius: 3px; background: #2975cd}
+#sidebar .project-name {color:#243949}
+#sidebar .project-num, #sidebar .project-number {color:#4a6175}
+#sidebar .btn-secondary {color:#354b5c; background:#f8fafb; border-color:#d4dfe5}
+#sidebar .sidebar-footer {border-top: 1px solid #d9e2e8}
+#sidebarNewProjectBtn, #slidePanel .btn-primary {background:#2269b6; color:#fff; box-shadow:none; border-radius:6px}
+#main {background: #f7f9fb; color:#233346}
+#main .view-header {background:transparent; box-shadow:none}
+#main :is(.card,.project-card,.panel,.stage-card,.form-card,.info-card) {border:1px solid #dce4e9; background:#fff; box-shadow:none; border-radius:8px}
+#main .btn-secondary, #main .btn-outline {box-shadow:none; background:#fbfcfd; border:1px solid #d8e2e8; color:#374f61}
+#main :is(h1,h2), #slidePanel :is(h2,h3) {color:#1d2d3c; letter-spacing:0}
+#main :is(input,select,textarea), #slidePanel :is(input:not([type="checkbox"]),select,textarea) {border-color:#cddae2; box-shadow:none; border-radius:5px}
+#slidePanel {background:#fff; border-left:1px solid #d3dee6; box-shadow:-8px 0 24px #26374612}
+#slidePanel .slide-header,#slidePanel .slide-footer {border-color:#dce4e9; background:#fafcfd}
+#slidePanel :is(.section-title,.form-label,label) {color:#354b5e}
+:is(#sidebar,#main,#slidePanel) :focus-visible {outline:2px solid #1968b9; outline-offset:2px}
+
+/* 项目工作区 */
+#app {font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#192b37}
+#sidebar .sidebar-nav {border-top:1px solid #d7e1e6;border-bottom:1px solid #d7e1e6;padding-block:7px}
+#sidebar .nav-item {display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500}
+#sidebar .nav-item>.pm-icon {width:18px;height:18px;flex:none}
+#sidebar .sidebar-filters {gap:4px}
+#sidebar .filter-chip {border-radius:5px;padding-inline:9px;font-size:12px}
+#sidebar .filter-chip.active {font-weight:650;background:#dcebf8;color:#154e81}
+#sidebar .sidebar-project .project-name {font-weight:550;font-size:14px}
+#sidebar .sidebar-project .project-number {font-size:11px;font-variant-numeric:tabular-nums}
+#sidebar .sidebar-project.active {background:#e0e7eb}
+#sidebar .sidebar-project.active::before {width:3px;background:#3886dc}
+#view-project #projectTopbar {border:0;background:transparent;box-shadow:none;padding:8px 10px 16px}
+#projectTopbar #projectName {font-size:25px;line-height:1.4;font-weight:650;color:#162632;letter-spacing:.01em}
+#projectTopbar .project-meta {font-size:13px;color:#506473;line-height:1.6}
+#main .project-command-summary {box-shadow:none;border:1px solid #cfdde5;border-radius:6px;background:#f1f6f9}
+#main .project-command-actions .btn-primary,#sidebar #sidebarNewProjectBtn,#slidePanel .btn-primary {background:#2168ac;border:1px solid #2168ac;border-radius:5px;box-shadow:none;color:white}
+#main .btn-secondary,#slidePanel .btn-secondary {background:white;color:#304959;border:1px solid #cdd9e0;border-radius:5px;box-shadow:none}
+#main .btn-secondary:hover,#slidePanel .btn-secondary:hover {background:#ebf1f6;border-color:#98afc0}
+#main #projectTabs {background:transparent;border:0;border-bottom:1px solid #cfdce4;border-radius:0;box-shadow:none;padding:0 4px}
+#main #projectTabs .tab {background:transparent;border:0;border-radius:0;box-shadow:none;color:#4b6071;padding:10px 14px}
+#main #projectTabs .tab[aria-selected="true"] {color:#145d9d;box-shadow:inset 0 -3px #3285d3;font-weight:650}
+#main #projectTabs .tab:hover {background:#eaf1f7}
+#main #infoContent .info-form {box-shadow:none;border:1px solid #d6e0e6;border-radius:7px;background:#fff}
+#infoContent .deadline-project-entry {padding:0 0 14px;border-bottom:1px solid #dbe5eb}
+#infoContent .deadline-project-entry p {color:#506675;font-size:13px}
+#infoContent .form-group label,#slidePanel label {font-size:13px;font-weight:550;color:#344e60}
+#infoContent input,#infoContent select,#infoContent textarea,#slidePanel input:not([type=checkbox]),#slidePanel textarea {background-color:#fbfcfd;border-color:#bdcdd7;border-radius:5px;box-shadow:none}
+#infoContent input:focus-visible,#slidePanel textarea:focus-visible {background:white;outline:2px solid #247ac3;outline-offset:1px}
+#slidePanel {border-left:1px solid #c2d1db;box-shadow:-6px 0 22px #21364512}
+#slidePanel .slide-header {background:#f3f7f9;border-bottom:1px solid #d3dfe6}
+#slidePanel .slide-header h3 {font-weight:650;font-size:19px}
+#slidePanel .slide-footer {border-top:1px solid #d5e0e7;background:#fbfcfd}
+#slideBackdrop.active {background:rgba(32,51,65,.26);backdrop-filter:none}
+
+
+}
+.workspace-icon{width:18px;height:18px;vertical-align:-4px;display:inline-block;flex:none;pointer-events:none}
+#sidebar .nav-item .workspace-icon{width:20px;height:20px}
+#sidebar .nav-item{display:flex;align-items:center;gap:9px}
+#projectTabs .workspace-icon,#projectTopbar button .workspace-icon{margin-right:5px}
+#sidebar #searchInput{background-repeat:no-repeat;background-position:10px center;background-size:16px;padding-left:34px;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20aria-hidden%3D%22true%22%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2210%22%20r%3D%226.5%22%20fill%3D%22%23CEE0EE%22%20stroke%3D%22%23305C82%22%2F%3E%3Cpath%20d%3D%22m15%2015%206%206%22%20stroke%3D%22%23305C82%22%2F%3E%3C%2Fsvg%3E")}
+
+
+:root[data-theme="dark"] .workspace-icon:not([data-name="new-project"]){filter:brightness(1.55) saturate(.8)}
+
+/* Quiet controls and on-demand secondary options in the workspace. */
+#sidebarFilterScope {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#sidebar .sidebar-filters {display:flex;gap:2px;align-items:center;flex-wrap:wrap;margin-top:7px}
+#sidebar .sidebar-filters > .filter-chip,#sidebar .extra-states summary {margin:0;min-height:28px;padding:3px 6px;font-size:12px}
+.extra-states {position:relative}
+.command-dashboard .command-overview-grid {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(230px,1fr);align-items:start;gap:14px}
+.command-overview-grid .command-metric-grid {grid-column:1 / -1}
+.command-overview-grid .command-metric {min-height:0;padding-block:9px}
+.command-overview-grid .command-node-date {font-size:clamp(16px,2vw,23px);font-weight:600;font-variant-numeric:tabular-nums}
+.command-action-row {grid-template-columns:7px minmax(0,1fr) auto max-content}
+.command-action-row .command-action-arrow {white-space:nowrap;font-size:12px}
+#userMenu .user-menu-item.danger {color:var(--text)}
+.themed-select-option:is([aria-selected="true"],.active),
+.pm-datetime-time-list button:is(:hover,:focus-visible,.selected) {color:var(--text)}
+@media (max-width:767px) {
+ .command-action-row {grid-template-columns:7px minmax(0,1fr) max-content}
+ #sidebar .sidebar-filters > .filter-chip,#sidebar .extra-states summary,#sidebar .extra-state-options .filter-chip {min-height:44px;min-width:44px}
+ #docPreviewOverlay .doc-preview-toolbar button {min-width:44px;min-height:44px}
+}
+body:has(#docPreviewOverlay.open #luckysheet) :is(#replaceTab,#replaceBtn,#replaceAllBtn,#luckysheet-sheets-item-menu) {display:none!important}
+.holiday-diff ul {list-style:none;margin:0;padding:0}
+.holiday-diff li {display:grid;grid-template-columns:7em 1fr;gap:12px;padding:4px 0}
+.holiday-diff time {font-variant-numeric:tabular-nums}
+.deadline-more summary {cursor:pointer;padding:6px;color:var(--text2)}
+@media (min-width:851px) {
+ #boardContent .board-columns {display:flex;align-items:flex-start}
+ #boardContent .board-col {flex:1 1 0;min-width:0}
+ #boardContent [data-board-state="active"]:not(.board-col-empty) {flex-grow:1.3}
+ #boardContent .board-col-empty {flex:0 1 8rem}
+}
+@media (max-width:850px) {
+ .command-dashboard .command-overview-grid {grid-template-columns:minmax(0,1fr)}
+}
+.extra-states summary,.method-controls summary {cursor:pointer;list-style:none}
+.extra-states summary::after,.method-controls summary::after {content:"";display:inline-block;width:5px;height:5px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg);margin:0 3px 3px 7px}
+details[open].extra-states summary::after,details[open].method-controls summary::after {transform:rotate(225deg);vertical-align:-3px}
+#sidebar .sidebar-search:has(.extra-states[open]) {position:relative;z-index:5;overflow:visible}
+#sidebar .extra-state-options {position:absolute;z-index:5;right:0;top:calc(100% + 3px);min-width:92px;display:grid;padding:4px;border-radius:6px;background:var(--control-surface-solid,var(--canvas));color:var(--text);box-shadow:var(--elevation-2);border:1px solid var(--border)}
+#sidebar .extra-state-options .filter-chip {width:100%;min-height:32px;text-align:left;background:transparent;color:var(--text)}
+#sidebar .extra-state-options .filter-chip:is(:hover,:focus-visible,.active),
+#sidebar .extra-states summary:is(:hover,:focus-visible,.chosen) {background:var(--control-selected-bg,var(--surface2));color:var(--text)}
+#sidebar .extra-states :is(summary,button):focus-visible {outline:2px solid var(--primary);outline-offset:-2px}
+#sidebar .extra-states summary {background:transparent;color:var(--sidebar-text,var(--text))}
+.method-controls {margin-top:5px}
+.method-controls summary {width:fit-content;font-size:13px;padding:3px 2px;color:var(--primary,#26679c)}
+.method-controls[open] summary {margin-bottom:5px}
+#infoContent .deadline-project-entry > p[hidden],#slidePanel .toggle-desc[hidden] {display:none}
+@scope (:root:not([data-theme]), :root[data-theme="default"]) {
+ #sidebar .extra-states summary {border-radius:5px;color:#455f72}
+ #sidebar .extra-states summary.chosen,#sidebar .extra-states summary:hover {background:#deebf4;color:#184f7c}
+ #infoContent .deadline-project-entry {display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding-bottom:12px}
+ #infoContent .deadline-project-entry strong {margin-right:auto}
+ #infoContent .deadline-project-entry button,#main .project-command-actions .btn-secondary {border:0;background:transparent;color:#255f8a;box-shadow:none}
+ #infoContent .deadline-project-entry button:hover,#main .project-command-actions .btn-secondary:hover {background:#e7eff4}
+ #main #infoContent .info-form {border:0;border-radius:6px;box-shadow:none}
+ #main .project-command-summary {border:0;background:#eaf1f5;border-radius:5px}
+ #infoContent .form-group :is(input:not([type=checkbox]),select,textarea),#slidePanel .form-group :is(input:not([type=checkbox]),textarea) {border:0;border-bottom:1px solid #aabcc8;background:#f4f7f9;border-radius:4px 4px 0 0}
+ #slidePanel .toggle-row {border:0;background:transparent;box-shadow:none;border-radius:0;padding-block:7px}
+ #slidePanel .toggle-row + .toggle-row {border-top:1px solid #e5ebef}
+ #slidePanel .stage-checklist {background:transparent;border:0;border-top:1px solid #dbe4e9;border-radius:0;padding-inline:0}
+ #infoContent :is(input,select,textarea):focus-visible,#slidePanel :is(input,select,textarea):focus-visible {outline:2px solid #2878b4;outline-offset:1px}
+}
+
+#infoContent [aria-invalid="true"],#slidePanel [aria-invalid="true"] {outline:2px solid var(--danger,#bd3a36);outline-offset:1px}
+/* Project details: use the eight original native fields as inline editable values. */
+#main #infoContent .info-form > .form-group:has(> :is(#infoName,#infoNumber,#infoPurchaser,#infoPrepareOwner,#infoReviewOwner,#infoMethod,#infoBudget,#infoYear)) {
+    display:grid;
+    grid-template-columns:7.2em minmax(0,1fr);
+    gap:2px 12px;
+    align-content:start;
+    align-items:baseline;
+    margin:0;
+    padding:0;
+}
+#main #infoContent .info-form > .form-group:has(> :is(#infoName,#infoNumber,#infoPurchaser,#infoPrepareOwner,#infoReviewOwner,#infoMethod,#infoBudget,#infoYear)) > label {
+    margin:0;
+    font-size:13px;
+    font-weight:450;
+    color:var(--text-secondary,#526576);
+}
+#main #infoContent :is(#infoName,#infoNumber,#infoPurchaser,#infoPrepareOwner,#infoReviewOwner,#infoMethod,#infoBudget,#infoYear) {
+    width:100%;
+    min-width:0;
+    min-height:32px;
+    padding:4px 5px;
+    border:0;
+    border-radius:3px;
+    background:transparent;
+    box-shadow:none;
+    font-size:14px;
+    line-height:1.5;
+    font-variant-numeric:tabular-nums;
+    text-overflow:ellipsis;
+}
+/* Edit cues follow the real HTML state, including read-only permissions. */
+#main #infoContent :is(#infoName,#infoNumber,#infoPurchaser,#infoPrepareOwner,#infoReviewOwner,#infoBudget,#infoYear):enabled:not([readonly]),
+#main #infoContent #infoMethod:enabled {
+    width:min(100%, 18em);
+    border-bottom:1px solid var(--edit-rule,#7891a6);
+    border-radius:0;
+}
+#main #infoContent #infoName:enabled:not([readonly]) {width:min(100%,32em)}
+#main #infoContent :is(#infoName,#infoNumber,#infoPurchaser,#infoPrepareOwner,#infoReviewOwner,#infoBudget,#infoYear):enabled:not([readonly]) {
+    padding-inline:5px 25px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234b6e89' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 13-.7 4.2 4.2-.8L16 6l-3-3zM11.5 4.5l3 3'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;
+    background-position:right 5px center;
+    background-size:14px 14px;
+}
+#main #infoContent #infoMethod {width:min(100%,14em);justify-self:start}
+#main #infoContent #infoMethod:enabled {cursor:pointer}
+#main #infoContent #infoYear:enabled:not([readonly]) {width:min(100%,10em);background-position:right 18px center;padding-right:34px}
+#main #infoContent .method-controls {grid-column:2;margin:0 0 0 5px}
+#main #infoContent .method-controls summary {font-size:12px}
+#main #infoContent :is(#infoName,#infoNumber,#infoPurchaser,#infoPrepareOwner,#infoReviewOwner,#infoMethod,#infoBudget,#infoYear):enabled:not([readonly]):hover {
+    background-color:color-mix(in srgb,currentColor 4%,transparent);
+}
+#main #infoContent :is(#infoName,#infoNumber,#infoPurchaser,#infoPrepareOwner,#infoReviewOwner,#infoMethod,#infoBudget,#infoYear):focus-visible,
+#main #infoContent :is(#infoName,#infoNumber,#infoPurchaser,#infoPrepareOwner,#infoReviewOwner,#infoMethod,#infoBudget,#infoYear):enabled:not([readonly]):focus {
+    outline:2px solid var(--primary,#2878b4);
+    outline-offset:1px;
+    background-color:var(--surface,Canvas);
+}
+#main #infoContent [aria-invalid="true"]:is(input,select) {outline:2px solid var(--danger,#bd3a36)}
+@media (max-width:720px) {
+    #main #infoContent .info-form > .form-group:has(> :is(#infoName,#infoNumber,#infoPurchaser,#infoPrepareOwner,#infoReviewOwner,#infoMethod,#infoBudget,#infoYear)) {
+        grid-column:1 / -1;
+        grid-template-columns:6.9em minmax(0,1fr);
+        gap:2px 6px;
     }
 }
 

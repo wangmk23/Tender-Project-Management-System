@@ -558,6 +558,25 @@ body:has(#slidePanel.open, #modal.open) #toast {
 
 /* 4. Apply token ladder to Overview, Sidebar, and Project Header */
 .sidebar { z-index: var(--z-navigation); }
+#sidebarBackdrop { z-index:calc(var(--z-navigation) - 1); }
+#slideBackdrop { z-index:calc(var(--z-drawer) - 1); }
+#slidePanel { z-index:var(--z-drawer); }
+#modalOverlay, #batchAdvanceOverlay { z-index:var(--z-modal); }
+#modal, #batchAdvanceDialog { z-index:calc(var(--z-modal) + 1); }
+.image-preview-overlay, #docPreviewOverlay { z-index:calc(var(--z-modal) + 2); }
+#confirmOverlay, #reasonOverlay, #renameOverlay { z-index:calc(var(--z-modal) + 3); }
+#confirmDialog, #reasonDialog, #renameDialog { z-index:calc(var(--z-modal) + 4); }
+.toast { z-index:var(--z-toast); pointer-events:none; }
+.toast button, .toast a { pointer-events:auto; }
+.stage-editor [data-electronic-count-save][hidden] { display:none; }
+@media (max-width:767px) {
+    .task-table-scroll .tasks-table {overflow:visible;min-width:44rem}
+    .task-table-scroll .tasks-table :is(th,td):first-child {
+        position:sticky; left:0; z-index:1; min-width:6rem; max-width:8rem; white-space:normal;
+        background:var(--control-surface-solid,var(--canvas)); color:var(--text);
+        box-shadow:1px 0 var(--border);
+    }
+}
 .sidebar-list-pager { z-index: var(--z-sticky); font-size: var(--font-size-xs); }
 .sidebar-filters .filter-chip { border-radius: var(--radius-pill); font-size: var(--font-size-xs); }
 .sidebar-project { border-radius: var(--radius-md); }

@@ -1146,8 +1146,10 @@ def _collect_due_events(ctx: Any, now: datetime) -> list[dict[str, Any]]:
             statuses = {row["refund_status"] for row in rows}
             review = event["event_type"] == "deposit_review"
             urgent = not review and any(row.get("refund_deadline") and row["refund_deadline"][:10] <= today_iso for row in rows)
-            suffix = ("待核实" if review else "含逾期" if "已逾期" in statuses
-                      else "今日截止" if urgent else "即将到期")
+            if review:
+                suffix = next(iter(statuses)) if len(statuses) == 1 else "多项原因待核对"
+            else:
+                suffix = "含逾期" if "已逾期" in statuses else "今日截止" if urgent else "即将到期"
             title = f"保证金{'复核' if review else '退还'} · {suffix}"
             facts = project_group_facts(proj_map[event["project_id"]])
             facts["deposit_total"] = event["deposit_balance"]
@@ -1158,7 +1160,7 @@ def _collect_due_events(ctx: Any, now: datetime) -> list[dict[str, Any]]:
                 "title": f'{title} · {event["project_name"]}',
                 "summary": f'项目编号：{event["project_number"]}｜待处理 {len(rows)} 条｜未退保证金：¥{Decimal(event["deposit_balance"]):,.2f}',
                 "project_id": event["project_id"],
-                "target": {"view": "project", "project_id": event["project_id"], "tab": "board"},
+                "target": {"view": "project", "project_id": event["project_id"], "tab": "board", "module": "deposit_refund"},
                 "group_content": list(group_parts(title, facts, rows)),
             })
     except Exception:

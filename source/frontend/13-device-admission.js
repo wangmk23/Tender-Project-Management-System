@@ -217,6 +217,8 @@ function renderDeviceAdmissionPanel() {
     const empty = (title, description) => `<div class="device-access-empty"><span aria-hidden="true">○</span><strong>${title}</strong><p>${description}</p></div>`;
     const keyring = deviceAdmissionState.keyring;
     const enabled = Boolean(summary.admission_enabled);
+    const hasRecords = pending > 0 || Number(summary.approved_waiting) > 0
+        || [deviceAdmissionState.devices, deviceAdmissionState.observed, deviceAdmissionState.rejected].some(rows => rows.length);
     const migrationCard = keyring ? `<details class="settings-card device-access-section device-access-migration">
         <summary class="device-migration-heading"><span><strong>授权迁移</strong><span class="device-migration-description">仅换电脑时使用，保留原浏览器的设备授权</span></span><span class="device-keyring-status">${keyring.ready ? '已就绪' : '未就绪'}<span class="device-migration-chevron" aria-hidden="true">⌄</span></span></summary>
         <p class="device-migration-notice">在旧电脑生成迁移码，再到新电脑导入。迁移后请保持原访问地址，并保留浏览器 Cookie。</p>
@@ -230,20 +232,13 @@ function renderDeviceAdmissionPanel() {
         <div class="settings-card-head"><div><h2>设备准入开关</h2><p>${enabled ? '已开启：新浏览器必须提交申请并经管理员批准。' : '已关闭：局域网设备无需申请即可登录，系统仍会记录连接信息。'}</p></div>
           <button type="button" class="device-admission-toggle ${enabled ? 'enabled' : ''}" role="switch" aria-checked="${enabled}" data-device-action="toggle-admission" data-device-enabled="${enabled ? '0' : '1'}"><span></span>${enabled ? '已开启' : '已关闭'}</button>
         </div>
-        <p class="device-access-config-note">关闭时无需申请；重新开启后，未获授权的浏览器仍需申请。</p>
       </section>
-      <div class="device-access-summary" aria-label="设备准入概况">
-        <div><span>待审批</span><strong>${pending}</strong></div>
-        <div><span>等待领取</span><strong>${deviceAdmissionNumber(summary.approved_waiting)}</strong></div>
-        <div><span>已授权设备</span><strong>${deviceAdmissionNumber(summary.devices ?? deviceAdmissionState.devices.length)}</strong></div>
-        <div><span>当前启用</span><strong>${deviceAdmissionNumber(summary.enabled)}</strong></div>
-        <div><span>已连接设备</span><strong>${deviceAdmissionNumber(summary.observed ?? deviceAdmissionState.observed.length)}</strong></div>
-      </div>
       <div class="device-access-live" aria-live="polite" ${deviceAdmissionState.loading || deviceAdmissionState.error ? '' : 'hidden'}>${deviceAdmissionState.loading ? '正在加载设备准入数据…' : escHtml(deviceAdmissionState.error || '')}</div>
-      <section class="settings-card device-access-section device-access-pending"><div class="settings-card-head"><div><h2>待审批申请 <span class="device-section-count">${pending}</span></h2><p>核对申请人和来源地址，确认后批准访问。</p></div><button type="button" class="btn btn-secondary btn-sm" data-device-action="refresh">刷新</button></div><div class="device-access-grid">${deviceAdmissionState.requests.length ? deviceAdmissionState.requests.map(item => renderDeviceRequestCard(item)).join('') : empty('暂无待审批申请', '新设备提交申请后，会显示在这里。')}</div></section>
+      ${hasRecords ? `<section class="settings-card device-access-section device-access-pending"><div class="settings-card-head"><div><h2>待审批申请 <span class="device-section-count">${pending}</span></h2><p>核对申请人和来源地址，确认后批准访问。</p></div><button type="button" class="btn btn-secondary btn-sm" data-device-action="refresh">刷新</button></div><div class="device-access-grid">${deviceAdmissionState.requests.length ? deviceAdmissionState.requests.map(item => renderDeviceRequestCard(item)).join('') : empty('暂无待审批申请', '新设备提交申请后，会显示在这里。')}</div></section>
       <section class="settings-card device-access-section device-access-observed"><div class="settings-card-head"><div><h2>已连接设备 <span class="device-section-count">${deviceAdmissionState.observed.length}</span></h2><p>准入关闭期间的连接记录，展开分组可查看每条连接。</p></div>${deviceAdmissionState.observed.length?`<label>分组方式 <select onchange="changeObservedGrouping(this.value)"><option value="account" ${observedGroupBy==='account'?'selected':''}>按登录账号</option><option value="ip" ${observedGroupBy==='ip'?'selected':''}>按最近 IP</option></select></label>`:''}</div><div id="observedGroups">${deviceAdmissionState.observed.length ? renderObservedGroups(deviceAdmissionState.observed,observedGroupBy) : empty('暂无连接记录', '准入关闭时，局域网浏览器访问后会自动记录。')}</div></section>
-      <section class="settings-card device-access-section device-access-approved"><div class="settings-card-head"><div><h2>已授权设备 <span class="device-section-count">${deviceAdmissionState.devices.length}</span></h2><p>停用后可以恢复；永久撤销后需重新申请。</p></div></div><div class="device-access-grid">${deviceAdmissionState.devices.length ? deviceAdmissionState.devices.map(renderApprovedDeviceCard).join('') : empty('暂无已授权设备', '开启准入并批准申请后，在这里管理设备授权。')}</div></section>
-      <section class="settings-card device-access-section device-access-rejected"><div class="settings-card-head"><div><h2>最近拒绝</h2><p>保留最近的拒绝记录，便于核对。</p></div></div><div class="device-access-grid">${deviceAdmissionState.rejected.length ? deviceAdmissionState.rejected.slice(0, 20).map(item => renderDeviceRequestCard(item, true)).join('') : empty('暂无拒绝记录', '被拒绝的申请会显示在这里。')}</div></section>
+      <section class="settings-card device-access-section device-access-approved"><div class="settings-card-head"><div><h2>设备授权记录 <span class="device-section-count">${deviceAdmissionState.devices.length}</span></h2><p>当前启用 ${deviceAdmissionState.devices.filter(item => item.enabled && !item.revoked_at).length} 台，等待领取 ${deviceAdmissionNumber(summary.approved_waiting)} 台。</p></div></div><div class="device-access-grid">${deviceAdmissionState.devices.length ? deviceAdmissionState.devices.map(renderApprovedDeviceCard).join('') : empty('暂无已授权设备', '开启准入并批准申请后，在这里管理设备授权。')}</div></section>
+      <section class="settings-card device-access-section device-access-rejected"><div class="settings-card-head"><div><h2>最近拒绝</h2><p>保留最近的拒绝记录，便于核对。</p></div></div><div class="device-access-grid">${deviceAdmissionState.rejected.length ? deviceAdmissionState.rejected.slice(0, 20).map(item => renderDeviceRequestCard(item, true)).join('') : empty('暂无拒绝记录', '被拒绝的申请会显示在这里。')}</div></section>` : ''}
+      ${!hasRecords && !deviceAdmissionState.loading && !deviceAdmissionState.error ? '<section class="settings-card"><p>暂无设备申请</p><button type="button" class="btn btn-secondary btn-sm" data-device-action="refresh">刷新</button></section>' : ''}
       ${migrationCard}
     </div>`;
 }

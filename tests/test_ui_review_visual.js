@@ -85,6 +85,23 @@ test('reviewed visual paths remain readable, usable and compact in four themes a
             const metricRows=await page.locator('.command-metric').evaluateAll(elements=>elements.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,width:r.width};}));
             if(width===390)check(Math.abs(metricRows.at(-1).right-metricRows[2].right)<2,`${id} mobile metrics use their final grid track`,metricRows);
             await screenshot('overview');
+            if(width===1440){
+                const summary=page.locator('#sidebar .extra-states summary');
+                await summary.click();
+                const optionSelector='#sidebar .extra-state-options [data-filter="done"]';
+                const option=page.locator(optionSelector);
+                for(const state of ['normal','hover','focus']){
+                    if(state==='hover')await option.hover();
+                    if(state==='focus')await option.focus();
+                    const m=await sample(optionSelector);
+                    check(m && m.contrast>=4.5,`${id} sidebar menu ${state} text contrast`,m);
+                }
+                await option.press('Escape');
+                await page.locator('#userBtn').click();
+                const logout=await sample('#userMenu .user-menu-item.danger');
+                check(logout && logout.contrast>=4.5,`${id} account menu text contrast`,logout);
+                await page.locator('#userBtn').click();
+            }
             if(width===390){
                 await page.evaluate(()=>toggleSidebar());
                 for(const selector of ['.hamburger','.sidebar-settings-btn','.sidebar-close','.filter-chip','.command-page-actions .btn','.command-node-next']){const m=await sample(selector);check(m&&m.width>=44&&m.height>=44,`${id} ${selector} touch target`,m);}

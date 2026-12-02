@@ -316,7 +316,7 @@ def register(app, database, models):
     @protected()
     def listing():
         if request.method == 'GET':
-            return jsonify(catalog.load_catalog(database))
+            return jsonify({**catalog.load_catalog(database), 'stage_module_catalog': stage_templates.module_catalog_payload()})
         _, denied = authorize(models, write=True, admin=True)
         if denied:return denied
         value = body();revision = value.pop('revision', None)

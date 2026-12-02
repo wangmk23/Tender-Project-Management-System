@@ -339,6 +339,7 @@ def derive_items(data,registrations,stages,winners,now=None,previous=None,cache_
         elif row['handling']=='hold':action='special'
         if item['status']=='returned':issue='已全额退还';action='';code=''
         item.update(issue_code=code,status_detail=issue or item['basis'],next_action=action)
+        item['status_label'] = guarantee_status_label(item)
         items.append(item)
     return items
 
@@ -468,7 +469,7 @@ def project_context(db,project):
     return regs,stages,winners
 
 
-def get_payload(db,project,cache_dir=None,now=None,include_mail=True):
+def get_payload(db,project,cache_dir=None,now=None,include_mail=True,include_roster=False):
     policy=policy_for(db,project); revision,data,roster,prior=_load(db,project.id)
     if not revision and policy.get('default_rules'):
         data['rules']=copy.deepcopy(policy['default_rules'])
@@ -485,11 +486,28 @@ def get_payload(db,project,cache_dir=None,now=None,include_mail=True):
         event=json.loads(event_json)
         if event.get('project_id')==project.id and event.get('event_type') in ('deposit_refund','deposit_review'):
             failed+=status=='failed';pending+=status in ('pending','sending')
-    return dict(revision=revision,data=data,policy=policy,items=items,
+    value = dict(revision=revision,data=data,policy=policy,items=items,
                 summary=dict(registered=len(regs),valid=len(eligible_ids(data,regs,None,no_deposit=bool(getattr(project,'no_deposit',False))))+sum(len(eligible_ids(data,regs,l.id,no_deposit=bool(getattr(project,'no_deposit',False)))) for l in getattr(project,'lots',[])),
                              paid=sum(r['deposit_status']=='paid' for r in data.get('records',[])),
                              pending=sum(x['status']!='returned' for x in items),balance=format(sum(Decimal(x['balance']) for x in items),'.2f'),stale=stale,
                              mail_failed=failed,mail_pending=pending))
+    if include_roster:
+        value['roster'] = regs
+    return value
+
+
+def guarantee_status_label(item):
+    status, code = item['status'], item.get('issue_code')
+    if status == 'review':
+        if code in ('cash_identity_changed','registration_missing','no_deposit_cash'): return '待核实缴款'
+        if item.get('needs_recheck'): return '待复核原登记或期限'
+        if code == 'rule_disabled': return '退还规则未启用'
+        if code == 'rule_missing': return '待配置退还规则'
+        if code == 'result_unconfirmed' or item.get('next_action') == 'result': return '待结果公示完成'
+        if code == 'participation_unconfirmed': return '待核对实际参与或有效性'
+        return '待核实处理依据'
+    return {'pending':'待退还','due':'今日到期','overdue':'已逾期','hold':'暂缓处理','waiting':'等待起算',
+            'estimated':'计划预估','returned':'已全额退还'}.get(status, status)
 
 
 def _review_pending(item):
@@ -528,13 +546,20 @@ def reminder_events(db,projects,now,cache_dir=None):
             types=[];deadline=item.get('deadline','')
             if deadline and not item['needs_recheck'] and item['status'] in ('pending','due','overdue','hold'):
                 if date.fromisoformat(deadline[:10])-timedelta(days=item.get('remind_days',1))<=now.date(): types.append('deposit_refund')
-            if item['needs_recheck'] or item['status']=='review' or (_review_pending(item) and item.get('review_at') and item['review_at']<=now.date().isoformat()): types.append('deposit_review')
+            scheduled_review = bool(item.get('review_at') and item['review_at'] <= now.date().isoformat())
+            configuration_only = (item['status'] == 'review' and item.get('issue_code') in ('rule_disabled', 'rule_missing')
+                                  and not item['needs_recheck'] and not item.get('deadline'))
+            if item['needs_recheck'] or (_review_pending(item) and scheduled_review) or (
+                item['status'] == 'review' and not item.get('review_at')
+                and not (configuration_only and (getattr(p,'progress',0) or 0) >= 100)
+            ):
+                types.append('deposit_review')
             for event_type in types:
                 event=dict(project_id=p.id,event_type=event_type,event_key=f"{event_type}:{p.id}:{item['id']}:{item['anchor']}:{now.date()}",
                            project_number=p.number,project_name=p.name,purchaser=getattr(p,'purchaser',''),method=getattr(p,'method',''),year=getattr(p,'year',''),
                            lot_identity=f'{lot.lot_number} {lot.lot_name}' if lot else '项目整体',supplier_name=item['supplier_name'],
                            deposit_balance=item['balance'],refund_deadline=deadline,
-                           refund_status={'pending':'待退还','due':'今日到期','overdue':'已逾期','hold':'暂缓处理','review':'待核实','waiting':'等待起算'}.get(item['status'],item['status']),
+                           refund_status=guarantee_status_label(item),
                            review_at=item.get('review_at',''))
                 result.append(event)
     return result
@@ -581,10 +606,37 @@ def register(app,db,models):
         denied=auth(request.method=='PUT')
         if denied: return denied
         p=db.get_or_404(Project,pid)
+        if request.method == 'GET' and request.args.get('history') == 'rules':
+            rows = _execute(db, '''
+                WITH snapshots AS (
+                    SELECT revision, actor, recorded_at, reason, json_extract(payload, '$.data.rules') AS rules
+                    FROM tender_history WHERE project_id=:pid
+                ), compared AS (
+                    SELECT *, lag(rules) OVER (ORDER BY revision) AS prior_rules FROM snapshots
+                )
+                SELECT revision, actor, recorded_at, reason, rules, prior_rules FROM compared
+                WHERE revision=1 OR rules IS NOT prior_rules ORDER BY revision DESC
+            ''', {'pid':pid})
+            history = []
+            for revision, actor, at, reason, encoded, prior_rules in rows:
+                previous_rules = (policy_for(db,p).get('default_rules') or []) if revision == 1 else json.loads(prior_rules or '[]')
+                before = {r['id']:r for r in previous_rules}
+                after = {r['id']:r for r in json.loads(encoded or '[]')}
+                changes = [{'before': before.get(key), 'after': after.get(key)}
+                           for key in dict.fromkeys([*before, *after]) if before.get(key) != after.get(key)]
+                if changes:
+                    history.append(dict(revision=revision, actor=actor, recorded_at=at, reason=reason, changes=changes))
+                    if len(history) == 20:
+                        break
+            return jsonify(history=history)
         if request.method=='PUT':
             body=request.get_json(silent=True)
+            allowed = {'revision', 'data', 'reason', 'confirm_roster', 'confirm_cash_correction', 'accept_recalculation'}
+            if not isinstance(body, dict) or body.keys() - allowed:
+                return jsonify(error='台账仅接受以下顶层字段：' + '、'.join(sorted(allowed)) +
+                               '。本项目退还规则请写入 data.rules。', code='INVALID_LEDGER_FIELDS'), 422
             current,previous,old_roster,prior=_load(db,pid)
-            if not isinstance(body,dict) or type(body.get('revision')) is not int or body['revision']!=current:
+            if type(body.get('revision')) is not int or body['revision']!=current:
                 return jsonify(error='登记已更新，请重新打开后编辑'),409
             try:
                 reason=_string(body.get('reason',''))
@@ -598,14 +650,17 @@ def register(app,db,models):
                     # do not block initial participation/payment registration.
                     inherited=policy_for(db,p).get('default_rules',[])
                     if inherited:validation_previous={**previous,'rules':inherited}
-                data=validate(body.get('data'),regs,[l.id for l in getattr(p,'lots',[])],validation_previous,correction)
+                explicit_confirmation = body.get('confirm_roster', False)
+                if type(explicit_confirmation) is not bool: raise ValueError('名单确认状态无效')
+                submitted = body.get('data')
+                if explicit_confirmation and isinstance(submitted, dict):
+                    submitted = {**submitted, 'confirmed': True}
+                data=validate(submitted,regs,[l.id for l in getattr(p,'lots',[])],validation_previous,correction)
                 apply_payment_compliance(data, regs, previous, enabled=(
                     policy_for(db,p)['strict_results'] and not bool(getattr(p,'no_deposit',False))))
                 if not reason:reason=ordinary_audit(previous,data)
                 if current and not reason:raise ValueError('特殊调整或更正已有登记须填写原因')
                 new_records={r['registration_id']:r for r in data['records']}
-                explicit_confirmation=body.get('confirm_roster',False)
-                if type(explicit_confirmation) is not bool:raise ValueError('名单确认状态无效')
                 roster_changed=bool(old_roster and old_roster!=roster_fingerprint(regs))
                 old_participation=[(r['registration_id'],r['participation'],r['validity'],r['reason']) for r in previous.get('records',[])]
                 new_participation=[(r['registration_id'],r['participation'],r['validity'],r['reason']) for r in data['records']]
@@ -640,7 +695,7 @@ def register(app,db,models):
                 db.session.rollback();return jsonify(error=str(error)),400
             except IntegrityError:
                 db.session.rollback();return jsonify(error='登记已更新，请重新打开'),409
-        value=get_payload(db,p,cache_dir)
+        value=get_payload(db,p,cache_dir,include_roster=True)
         if _derived_writes_allowed():db.session.commit()
         return jsonify(value)
     app.add_url_rule('/api/projects/<int:pid>/tender-guarantee','tender_guarantee_ledger',ledger,methods=['GET','PUT'])

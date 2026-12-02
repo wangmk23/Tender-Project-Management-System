@@ -48,7 +48,8 @@ test('both import dialogs use the shared detailed error renderer', () => {
     const calls = bundle.match(/showImportErrorDetails\(result\.errors\)/g) || [];
     assert.equal(calls.length, 2);
     assert.match(bundle, /downloadImportTemplate\('projects'\)/);
-    assert.match(bundle, /downloadImportTemplate\('registrations'\)/);
+    assert.match(bundle, /decrypted \? 'decrypted-suppliers' : 'registrations'/);
+    assert.match(bundle, /downloadImportTemplate\('\$\{template\}'\)/);
     assert.match(bundle, /kind=\$\{kind\}\$\{projectQuery\}\$\{isDesktopApp\(\) \? '&save=1' : ''\}/);
     assert.match(bundle, /project_id=\$\{encodeURIComponent\(currentProject\.id\)\}/);
 });

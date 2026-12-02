@@ -20,8 +20,8 @@ function showNewProjectModal() {
 
     const html = `<section class="new-project-form">
         <div class="new-project-fields">
-        <div class="form-group new-project-full"><label for="npName">项目名称 *</label><input id="npName" placeholder="请输入项目名称"></div>
-        <div class="form-group"><label for="npNumber">项目编号 *</label><input id="npNumber" value="${autoNumber}"></div>
+        <div class="form-group new-project-full"><label for="npName">项目名称 *</label><input id="npName" required placeholder="请输入项目名称"></div>
+        <div class="form-group"><label for="npNumber">项目编号 *</label><input id="npNumber" required value="${autoNumber}"></div>
         <div class="form-group"><label for="npMethod">采购方式 *</label>
             <select id="npMethod" required aria-describedby="npMethodError" onchange="this.removeAttribute('aria-invalid');document.getElementById('npMethodError').hidden=true;syncNewProjectMethod()">${procurementSelectOptions()}</select><span id="npMethodError" role="alert" hidden>请选择采购方式</span>
         </div>
@@ -133,8 +133,14 @@ async function createProject() {
         no_deposit: document.getElementById('npNoDeposit').checked,
         ...(!document.getElementById('npNoDeposit').checked && document.getElementById('npDepositAmount')?.value.trim()?{deposit_required_amount:document.getElementById('npDepositAmount').value.trim()}:{}),
     };
+    const form = document.getElementById('npName')?.closest?.('.new-project-form');
+    const errors = {npName: data.name ? '' : '请填写项目名称', npNumber: data.number ? '' : '请填写项目编号'};
+    window.PMForms?.showErrors(form, errors);
     if (!data.name || !data.number) {
-        toast('❌ 项目编号和名称不能为空', 'error');
+        if (!window.PMForms) {
+            document.getElementById(data.name ? 'npNumber' : 'npName').focus();
+            toast(errors.npName || errors.npNumber, 'warning');
+        }
         return;
     }
     const methodField = document.getElementById('npMethod');
@@ -1188,7 +1194,7 @@ function renderSettingsView() {
             <label>默认导出年份</label>
             <select id="defaultExportYear" data-immediate-setting onchange="setDefaultExportYear(this.value)">
               <option value="">全部年份</option>
-              ${[...new Set([...(Array.isArray(typeof projectYearSummary !== 'undefined' ? projectYearSummary?.years : null) ? projectYearSummary.years.map(item => item?.year).filter(y => y && y !== '未设置') : []), ...allProjects.map(p => p.year).filter(Boolean)])].sort((a,b)=>String(b).localeCompare(String(a))).map(y => `<option value="${escHtml(String(y))}" ${String(y) === defaultExportYear ? 'selected' : ''}>${escHtml(String(y))}</option>`).join('')}
+              ${[...new Set([...(Array.isArray(typeof projectYearSummary !== 'undefined' ? projectYearSummary?.years : null) ? projectYearSummary.years.map(item => item?.year).filter(y => y && y !== '未设置') : []), ...allProjects.map(p => p.year)].map(y => String(y ?? '').trim()).filter(y => /^\d{4}$/.test(y)))].sort((a,b)=>String(b).localeCompare(String(a))).map(y => `<option value="${escHtml(String(y))}" ${String(y) === defaultExportYear ? 'selected' : ''}>${escHtml(String(y))}</option>`).join('')}
             </select>
           </div><p class="settings-note">客户端使用已配置的保存位置；网页端使用浏览器下载设置。</p></section>${saveSettingsCard}<div id="backupDirectoryHost" class="settings-card-host-wide">${renderBackupDirectoryCard()}</div>${uploadLimitCard}${typeof renderColdArchiveSettingsCard==='function'?renderColdArchiveSettingsCard():''}<div id="recycleBinHost" class="settings-card-host-wide">${typeof renderRecycleBinCard==='function'?renderRecycleBinCard():''}</div>${dataCard}`,
         system: `${autoStartCard}${lanCard}`,
@@ -1258,7 +1264,7 @@ function openRecipientGroupDrawer(groupId) {
           <div class="recipient-drawer-section"><strong>提醒类型</strong><div class="recipient-drawer-checks">${Object.entries(REMINDER_EVENT_META).map(([type, meta]) => `<label><input type="checkbox" data-recipient-event value="${type}" ${recipientGroupDraft.event_types.includes(type) ? 'checked' : ''} onchange="refreshRecipientGroupDrawerFields()"><span>${meta.label}</span></label>`).join('')}</div></div>
           <div class="recipient-drawer-section"><strong>邮件内容</strong><small>先选提醒类型，再分别勾选内容；公共信息对本组已选类型共用。</small><div id="recipientGroupFieldChecks">${renderRecipientGroupFieldChecks(applicableFields, recipientGroupDraft.content_fields)}</div></div>
           <div id="recipientDuplicateWarning">${renderRecipientDuplicateWarning(recipientGroupDraft, groups.map(group => group.id === recipientGroupDraft.id ? recipientGroupDraft : group))}</div>
-          <div id="recipientGroupPreview" class="reminder-preview-panel" style="display:none"><strong>邮件预览</strong><div class="reminder-preview-field"><label>主题</label><pre data-preview-subject></pre></div><div class="reminder-preview-field"><label>正文</label><pre data-preview-body></pre></div></div>
+          <div id="recipientGroupPreview" role="status" class="reminder-preview-panel" style="display:none"><strong>邮件预览</strong><div class="reminder-preview-field"><label>主题</label><pre data-preview-subject></pre></div><div class="reminder-preview-field"><label>正文</label><pre data-preview-body></pre></div></div>
         </div>
         <div class="recipient-group-drawer-actions"><button class="btn btn-secondary" onclick="previewRecipientGroup('${escHtml(recipientGroupDraft.id)}')">预览</button><button class="btn btn-secondary" data-group-test onclick="sendRecipientGroupTest('${escHtml(recipientGroupDraft.id)}')">发送测试</button><button class="btn btn-primary" onclick="saveRecipientGroupDraft()">保存收件组</button></div>
       </aside>`;
@@ -1413,7 +1419,6 @@ async function previewRecipientGroup(groupId) {
             panel.querySelector('[data-preview-body]').textContent = result.preview.body || '';
             panel.style.display = '';
         }
-        toast(result.message || '邮件预览已生成', 'success');
     } catch (error_) { toast(error_.message || '邮件预览生成失败', 'error'); }
 }
 

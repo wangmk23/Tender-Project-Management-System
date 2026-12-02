@@ -591,8 +591,16 @@ def build_import_template(kind: str, *, lot_numbers=(), procurement_catalog=None
             sheet['instruction']='按自建采购方式目录填写；同名历史配置请复制采购方式标识。请删除项目/分包示例行。'
             sheets.append(dict(name='采购方式目录',title='采购方式填写参考（无需导入修改）',headers=['采购方式标识','采购方式'],required=[],example=[],rows=[[m['id'],m['name']] for m in active],widths=[36,32]))
         return _build_workbook_xlsx(sheets)
-    if kind == "registrations":
+    if kind in ("registrations", "decrypted-suppliers"):
         definition = dict(_REGISTRATION_TEMPLATE[0])
+        if kind == "decrypted-suppliers":
+            definition.update(name="解密供应商", title="开标解密供应商导入模板",
+                              instruction="请按开标解密名单填写。多包项目须填写所属包号，报价在开标阶段登记。请删除示例行。")
+            keep = [i for i, header in enumerate(definition["headers"]) if header not in ("报名方式", "获取日期")]
+            for field in ("headers", "widths", "example"):
+                definition[field] = [definition[field][i] for i in keep]
+            definition["date_headers"] = []
+            definition["validations"] = [item for item in definition["validations"] if item["header"] != "报名方式"]
         definition["validations"] = [
             {"header": "所属包号", "values": list(lot_numbers), "allow_blank": True},
             *list(definition.get("validations", [])),
@@ -803,8 +811,9 @@ def _build_import_routes(app, db, models):
                 return jsonify({'error': str(error)}), 400
             if not workbook:
                 return jsonify({'error': '文件为空或表头无法识别'}), 400
-            if "供应商报名" in workbook:
-                headers, rows = workbook["供应商报名"]
+            supplier_sheet = "解密供应商" if "解密供应商" in workbook else "供应商报名"
+            if supplier_sheet in workbook:
+                headers, rows = workbook[supplier_sheet]
             else:
                 headers, rows = next(iter(workbook.values()))
             if not headers:
@@ -821,7 +830,7 @@ def _build_import_routes(app, db, models):
         lots = {lot.lot_number: lot.id for lot in (getattr(project, "lots", None) or [])}
         mapping = _resolve_aliases(headers, _REGISTRATION_HEADER_ALIASES)
         if "company_name" not in mapping:
-            return jsonify({"error": "供应商报名工作表缺少必填表头：公司名称/联合体牵头单位"}), 400
+            return jsonify({"error": f"{supplier_sheet}工作表缺少必填表头：公司名称/联合体牵头单位"}), 400
 
         def registration_key(record, field_mapping):
             project_number = _field(record, field_mapping, "project_number")
@@ -990,12 +999,12 @@ def _build_import_routes(app, db, models):
                     success += 1
                 except Exception as error:
                     failed += 1
-                    errors.append({"sheet": getattr(error, "sheet", "供应商报名"), "row": getattr(error, "source_row", row_index), "column": getattr(error, "column", ""), "msg": str(error)})
+                    errors.append({"sheet": getattr(error, "sheet", supplier_sheet), "row": getattr(error, "source_row", row_index), "column": getattr(error, "column", ""), "msg": str(error)})
             for identity, details in details_by_key.items():
                 if identity not in consumed_details:
                     for detail in details:
                         failed += 1
-                        errors.append({"sheet": "联合体成员资料", "row": getattr(detail, "source_row", 2), "column": "联合体牵头单位", "msg": "找不到对应的供应商报名主表记录；请同时填写主表"})
+                        errors.append({"sheet": "联合体成员资料", "row": getattr(detail, "source_row", 2), "column": "联合体牵头单位", "msg": f"找不到对应的{supplier_sheet}主表记录，请同时填写主表"})
             db.session.commit()
         except Exception as error:
             db.session.rollback()
@@ -1022,7 +1031,7 @@ def _build_import_routes(app, db, models):
         if unauthorized is not None:
             return unauthorized
         kind = request.args.get("kind", "projects").strip().lower()
-        if kind == "registrations":
+        if kind in ("registrations", "decrypted-suppliers"):
             lot_numbers = []
             raw_project_id = request.args.get("project_id")
             if raw_project_id:
@@ -1037,8 +1046,8 @@ def _build_import_routes(app, db, models):
                     for lot in (getattr(project, "lots", None) or [])
                     if str(getattr(lot, "lot_number", "") or "").strip()
                 ]
-            body = build_import_template("registrations", lot_numbers=lot_numbers)
-            filename = "供应商报名导入模板.xlsx"
+            body = build_import_template(kind, lot_numbers=lot_numbers)
+            filename = "解密供应商导入模板.xlsx" if kind == "decrypted-suppliers" else "供应商报名导入模板.xlsx"
         else:
             body = build_import_template("projects")
             filename = "项目导入模板.xlsx"
@@ -1054,11 +1063,7 @@ def _build_import_routes(app, db, models):
             output_path = export_dir / filename
             if output_path.exists():
                 stamp = datetime.now().strftime("%Y%m%d%H%M%S")
-                base = (
-                    "供应商报名导入模板"
-                    if kind == "registrations"
-                    else "项目导入模板"
-                )
+                base = output_path.stem
                 output_path = export_dir / f"{base}_{stamp}.xlsx"
             output_path.write_bytes(body)
             return jsonify(

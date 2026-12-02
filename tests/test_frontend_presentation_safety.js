@@ -85,13 +85,13 @@ test('stage detail escapes notice and invoice text before inserting HTML', () =>
     assert.match(html, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
 });
 
-test('stage sections give icon-only add buttons explicit accessible names', () => {
+test('stage actions provide visible business labels or accessible icon names', () => {
     const registration = renderStage('registration_end');
-    assert.match(registration, /aria-label="新增供应商报名"[^>]*>\+<\/button>/);
+    assert.match(registration, /onclick="showRegistrationForm\(\)">新增报名<\/button>/);
 
     const result = renderStage('result_announced');
-    assert.match(result, /aria-label="新增项目包或标段"[^>]*>\+<\/button>/);
-    assert.match(result, /aria-label="新增中标或成交结果"[^>]*>\+<\/button>/);
+    assert.match(result, /onclick="showLotForm\(\)">新增采购包<\/button>/);
+    assert.match(result, /onclick="showBidResultForm\(\)">登记中标结果<\/button>/);
 
     const notice = renderStage('winning_notice');
     assert.match(notice, /aria-label="新增通知书领取记录"[^>]*>\+<\/button>/);
@@ -110,7 +110,7 @@ test('clarification and complaint sections label their icon-only add buttons', (
         ];
     `, sandbox);
     assert.match(sandbox.result[0], /aria-label="新增澄清或更正"[^>]*>\+<\/button>/);
-    assert.match(sandbox.result[1], /aria-label="新增质疑或投诉"[^>]*>\+<\/button>/);
+    assert.match(sandbox.result[1], /onclick="showComplaintForm\(\)">登记质疑或投诉<\/button>/);
 });
 
 test('legacy stage keys round-trip through safe event tokens and API path segments', () => {

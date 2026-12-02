@@ -512,7 +512,7 @@ function ensureChartBoardWorkspace() {
             nav.type = 'button';
             nav.className = 'nav-item';
             nav.dataset.view = 'chart-board';
-            nav.innerHTML = '<span class="nav-icon" aria-hidden="true">▥</span><span>图表看板</span>';
+            nav.innerHTML = '<svg class="workspace-icon" data-name="charts" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v17h19" fill="none" stroke="#276DBD"/><rect x="6" y="12" width="3.8" height="5.5" rx="1" fill="#BBD6F3"/><rect x="11.5" y="8" width="3.8" height="9.5" rx="1" fill="#629DE0"/><rect x="17" y="3.5" width="3.8" height="14" rx="1" fill="#276DBD"/></svg><span>图表看板</span>';
             nav.addEventListener('click', () => {
                 switchView('chart-board');
                 if (typeof closeSidebar === 'function') closeSidebar();

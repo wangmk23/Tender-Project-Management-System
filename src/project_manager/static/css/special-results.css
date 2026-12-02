@@ -22,7 +22,3 @@
 .special-checks {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:5px 10px}
 .special-checks label {padding:4px 8px; border:1px solid var(--border); border-radius:var(--radius-sm)}
 .special-checks label:has(:checked) {border-color:var(--primary); background:var(--surface2)}
-body:has(#specialResultHost, #specialLot, .nc-editor) #modalOverlay {z-index:var(--z-modal)}
-body:has(#specialResultHost, #specialLot, .nc-editor) #modal {z-index:calc(var(--z-modal) + 1)}
-body:has(#specialResultHost, #specialLot, .nc-editor) #confirmOverlay {z-index:calc(var(--z-modal) + 2)}
-body:has(#specialResultHost, #specialLot, .nc-editor) #confirmDialog {z-index:calc(var(--z-modal) + 3)}

@@ -220,7 +220,7 @@ function accountControlPermission(node) {
     if (calls.some(name => /^(?:deleteCurrentProject|batchDeleteProjects|toggleManageMode)$/.test(name))) return 'delete_projects';
     if (calls.some(name => /^(?:exportData|exportRegistrations|downloadAttachment|downloadPreviewFile|downloadImportTemplate)$/.test(name))) return 'export_data';
     if (calls.some(name => /^(?:showUploadDialog|handleFilesSelected|uploadFiles|renameAttachment|deleteAttachment|batchDeleteAttachments|doBatchDelete|uploadRegistrationFiles|uploadClarificationFiles|uploadComplaintFiles|uploadComplaintEventFiles)$/.test(name))) return 'manage_attachments';
-    if (calls.some(name => /^(?:openUserManagement|showUserForm|saveUser|deleteUser|toggleUserActive|resetUserPassword|saveReminderSettings|saveRecipientGroupDraft|saveSupplierMinimumSettings|saveLoginSubtitle|saveAttachmentUploadLimit|saveExportFolder|chooseExportFolder|setExportFolderPreset|openExportFolder|setAutoStart|bindDataRecoveryKey|exportDataRecoveryKey|saveBackupDirectory|chooseBackupDirectory|resetBackupDirectory|openBackupDirectory|saveStageOrder|saveStageTemplates|showProcurementMethodForm|deleteProcurementMethod|toggleProcurementMethod|moveProcurementMethod|editPurchaserCategory|deactivatePurchaserCategory|sendRecipientGroupTest|sendReminderTestEmail|retryGuaranteeMail)$/.test(name))) return 'admin';
+    if (calls.some(name => /^(?:openUserManagement|showUserForm|saveUser|deleteUser|toggleUserActive|resetUserPassword|saveReminderSettings|saveRecipientGroupDraft|saveSupplierMinimumSettings|saveLoginSubtitle|saveAttachmentUploadLimit|saveExportFolder|chooseExportFolder|setExportFolderPreset|openExportFolder|setAutoStart|bindDataRecoveryKey|exportDataRecoveryKey|saveBackupDirectory|chooseBackupDirectory|resetBackupDirectory|openBackupDirectory|saveStageOrder|saveStageTemplates|deleteProcurementMethod|toggleProcurementMethod|moveProcurementMethod|editPurchaserCategory|deactivatePurchaserCategory|sendRecipientGroupTest|sendReminderTestEmail|retryGuaranteeMail)$/.test(name))) return 'admin';
     if (calls.some(name => /^(?:editCurrentProject|saveEditProject|saveProjectInfo|toggleStage|completeStage|doCompleteStage|saveStageAndClose|saveStageFromSlide|toggleStageCompleted|syncStageCompleted|toggleSkipFromRow|syncSkipStage|toggleSkipStage|toggleStageChecklist|saveNoDeposit|toggleDepositRow|enterBatchMode|batchSetPlannedDate|batchCompleteSelected|doBatchSetDateV2|openBatchAdvanceDialog|doBatchAdvance|addChecklistItem|editChecklistItem|deleteChecklistItem|showRegistrationForm|showRegistrationImportDialog|deleteRegistration|showLotForm|deleteLot|showLotRuleForm|showBidResultForm|deleteBidResult|showNoticeForm|deleteNotice|showInvoiceForm|deleteInvoice|showArchiveForm|showArchiveCatalogForm|showBulkArchiveForm|deleteArchive|deleteArchiveCatalogItem|showClarificationForm|deleteClarification|showComplaintForm|showComplaintEventForm|deleteComplaint|deleteComplaintEvent|resolveComplaint|escalateComplaint|showManualLotFlowForm|showRestoreLotForm|showProjectWorkflowEditor|editCloseReason|reopenProject|setCloseType|saveOnlineBiddingInline|confirmTenderRoster|showTenderSupplierForm|showGuaranteeAmountForm|showGuaranteePaymentForm|showGuaranteeRefundForm|showGuaranteeResumeForm|showGuaranteeRuleForm|showGuaranteeSpecialForm|showGuaranteeRecalculation|tgSave|bdConfirmDeadline|bdUpdateRule|bdChangeStatus|bdSaveSettings)$/.test(name))) return 'edit_projects';
     if (node.matches?.(':is(#infoContent .info-form, #slideBody .stage-editor, #slideBody .biz-sec) :is(input:not([type="hidden"]):not([type="search"]), select, textarea, .pm-datetime-trigger, .pm-select-trigger)')) return 'edit_projects';
     if (node.matches?.('#settingsContent .settings-card:not(:has(.appearance-preferences)) :is(input:not([type="hidden"]):not([type="search"]), select, textarea, .pm-datetime-trigger, .pm-select-trigger)')) return 'admin';
@@ -1343,7 +1343,7 @@ function closeSlide() {
 (() => {
     'use strict';
     const shapes = {
-        inbox: '<path fill="var(--icon-soft)" d="M5 5h14l3 10v5H2v-5z"/><path d="M5 5h14l3 10v5H2v-5l3-10zM2 15h6l2 3h4l2-3h6"/><path d="M12 3v9m-3-3 3 3 3-3"/>',
+        inbox: '<g stroke="none"><path d="M3 12 6 6h12l3 6v8H3Z" fill="#CEE0EE"/><path d="M3 13h5l2 3h4l2-3h5v7H3Z" fill="#305C82"/><path d="M12 2v8m-3-3 3 3 3-3" fill="none" stroke="#305C82"/></g>',
         document: '<path fill="var(--icon-soft)" d="M5 2h9l5 5v15H5z"/><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6"/>',
         edit: '<path fill="var(--icon-soft)" d="M4 4h13v16H4z"/><path d="M10 4H4v16h15v-8"/><path fill="var(--icon-accent)" d="m10 12 9-9 3 3-9 9-4 1z"/><path d="m10 12 9-9 3 3-9 9-4 1z"/>',
         search: '<circle cx="10" cy="10" r="7" fill="var(--icon-soft)"/><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
@@ -2737,7 +2737,7 @@ function renderBoard() {
                 </div>
             </div>`;
         }).join('');
-        return `<div class="board-col" data-board-state="${col.key}">
+        return `<div class="board-col${col.stages.length ? '' : ' board-col-empty'}" data-board-state="${col.key}">
             <h3>${col.name} (${col.stages.length})</h3>
             <div class="board-col-body">${cards || '<div style="font-size:12px;color:var(--text3);padding:12px 0">暂无</div>'}</div>
         </div>`;
@@ -4478,7 +4478,10 @@ function loadPDFPreview(aid, sessionVersion = _previewState.sessionVersion) {
         if (!isAttachmentPreviewSessionCurrent(sessionVersion) || event.origin !== window.location.origin
             || event.source !== frame.contentWindow || event.data?.type !== 'pm-pdf-reader'
             || event.data.session !== String(sessionVersion)) return;
-        if (event.data.event === 'ready') {
+        if (event.data.event === 'password') {
+            clearTimeout(reader.timeout);
+            loading.style.display = 'none';
+        } else if (event.data.event === 'ready') {
             clearTimeout(reader.timeout);
             _previewState.totalPages = Number(event.data.pages) || 0;
             loading.style.display = 'none';
@@ -4919,12 +4922,23 @@ async function loadExcelPreview(aid, sessionVersion = _previewState.sessionVersi
             data: luckysheetData,
             plugins: [],
             showtoolbar: false,
+            showtoolbarConfig: {findAndReplace: true},
             showinfobar: false,
             showsheetbar: true,
+            showsheetbarConfig: {add: false, menu: false, sheet: true},
+            sheetRightClickConfig: {delete: false, copy: false, rename: false, color: false, hide: false, move: false},
+            sheetFormulaBar: false,
+            cellRightClickConfig: {
+                copy: true, copyAs: false, paste: false, insertRow: false, insertColumn: false,
+                deleteRow: false, deleteColumn: false, deleteCell: false, hideRow: false, hideColumn: false,
+                rowHeight: false, columnWidth: false, clear: false, matrix: false, sort: false, filter: false,
+                chart: false, image: false, link: false, data: false, cellFormat: false,
+            },
             enableAddRow: false,   // 只读模式
             enableAddBackTop: false,
             userInfo: false,
-            showstatisticBar: false,
+            showstatisticBar: true,
+            showstatisticBarConfig: {count: false, view: false, zoom: true},
             forceCalculation: false,
             allowEdit: false,
             hook: {
@@ -5092,6 +5106,9 @@ function renameAttachment(aid) {
 
 
 async function deleteAttachment(aid) {
+    const projectId = currentProject?.id;
+    const key = editingStageKey;
+    const stageEditor = document.querySelector('#slidePanel.open .stage-editor');
     const att = (currentProject?.attachments || []).find(item => item.id === aid);
     const fileName = att?.filename || '该附件';
     const confirmed = await confirmDialog(
@@ -5107,7 +5124,8 @@ async function deleteAttachment(aid) {
         await api('DELETE', `/api/attachments/${aid}`);
         toast(`🗑️ 已删除：${fileName}`, 'success');
         await refreshProject();
-        if (editingStageKey) openStageSlide(editingStageKey);
+        if (stageEditor && currentProject?.id === projectId && editingStageKey === key
+            && document.querySelector('#slidePanel.open .stage-editor') === stageEditor) openStageSlide(key);
     }
     catch (error) {
         console.error('删除附件失败:', error);
@@ -5225,15 +5243,15 @@ function renderInfo() {
             ↩️ 本项目是 <strong>${escHtml(p.second_tender_source.number)}</strong> 的二次/重新招标项目
             <button class="btn btn-secondary btn-sm" onclick="goToSecondTender(${p.second_tender_source.id})">查看来源项目</button>
         </div>` : ''}
-        <section class="deadline-project-entry"><strong>业务期限</strong><p>选择适用规则，独立管理公告、质疑等期限。</p><button type="button" class="btn btn-secondary" onclick="showDeadlineProjectSettings(${Number(p.id)})">期限适用规则</button> ${typeof renderDeadlineEntry==='function'?renderDeadlineEntry(p):''}</section>
+        <section class="deadline-project-entry"><strong>业务期限</strong><button type="button" class="btn btn-secondary" onclick="showDeadlineProjectSettings(${Number(p.id)})">期限适用规则</button> ${typeof renderDeadlineEntry==='function'?renderDeadlineEntry(p):''}</section>
         <div class="form-group"><label for="infoName">项目名称</label><input id="infoName" value="${escHtml(p.name)}"></div>
         <div class="form-group"><label for="infoNumber">项目编号</label><input id="infoNumber" value="${escHtml(p.number)}"></div>
         <div class="form-group"><label for="infoPurchaser">采购人</label><input id="infoPurchaser" value="${escHtml(p.purchaser)}"></div>
         <div class="form-group"><label for="infoPrepareOwner">文件编制负责人</label><input id="infoPrepareOwner" value="${escHtml(p.prepare_owner)}" placeholder="编制人姓名"></div>
         <div class="form-group"><label for="infoReviewOwner">文件审核负责人</label><input id="infoReviewOwner" value="${escHtml(p.review_owner)}" placeholder="审核人姓名"></div>
         <div class="form-group"><label for="infoMethod">采购方式</label>
-            <select id="infoMethod" aria-describedby="infoMethodHint">${procurementSelectOptions(p,'change')}</select><button type="button" class="btn btn-secondary btn-sm" data-project-info-save onclick="saveProjectInfo({syncMethodFlow:true})">同步所选方式流程</button> <button type="button" class="btn btn-secondary btn-sm" onclick="showProjectWorkflowEditor(currentProject.id)">调整本项目流程</button>
-            <p id="infoMethodHint" class="settings-note">更换方式或同步前会预览影响。同方式普通保存保留本项目流程；同步会一并保存信息页草稿，原完成和跳过记录将保留。</p>
+            <select id="infoMethod" aria-describedby="infoMethodHint">${procurementSelectOptions(p,'change')}</select><details class="method-controls"><summary>流程设置</summary><button type="button" class="btn btn-secondary btn-sm" data-project-info-save onclick="saveProjectInfo({syncMethodFlow:true})">同步所选方式流程</button> <button type="button" class="btn btn-secondary btn-sm" onclick="showProjectWorkflowEditor(currentProject.id)">调整本项目流程</button>
+            <p id="infoMethodHint" class="settings-note">更换方式或同步前会预览影响。同方式普通保存保留本项目流程；同步会一并保存信息页草稿，原完成和跳过记录将保留。</p></details>
         </div>
         <div class="form-group"><label for="infoBudget">预算金额</label><input id="infoBudget" value="${escHtml(p.budget)}"></div>
         <div class="form-group"><label for="infoYear">年度</label><input id="infoYear" type="number" value="${p.year}"></div>
@@ -5585,28 +5603,43 @@ async function migrateAllStageChecklistDefaults(projects = allProjects) {
 }
 window.migrateAllStageChecklistDefaults = migrateAllStageChecklistDefaults;
 
+function stageChecklistSummary(items) {
+    const done = items.filter(x=>x.completed).length;
+    const requiredPending = items.filter(x=>x.required && !x.completed).length;
+    return `${done}/${items.length}${requiredPending ? ` · ${requiredPending}项必检未完成` : ''}`;
+}
 function renderStageChecklist(stage) {
     const items = stage.checklist || [];
     if(!items.length)return `<div class="stage-checklist-empty"><button type="button" class="btn btn-sm" onclick="addChecklistItem()">+ 添加阶段检查项</button></div>`;
-    const done = items.filter(x=>x.completed).length;
-    const requiredPending = items.filter(x=>x.required && !x.completed).length;
     const rows = items.map(item=>`<div class="checklist-row ${item.completed?'done':''}"><label><input type="checkbox" ${item.completed?'checked':''} onchange="toggleStageChecklist(${item.id},this.checked,this)"><span>${escHtml(item.title)}</span>${item.required?'<b title="完成阶段前必须勾选">必检</b>':'<small>可选</small>'}</label><div><button class="icon-text-btn" onclick="editChecklistItem(${item.id})" title="设置">设置</button>${item.is_custom?`<button class="icon-text-btn danger" onclick="deleteChecklistItem(${item.id})" title="删除">删除</button>`:''}</div></div>`).join('');
-    return `<div class="stage-checklist"><div class="form-subhead"><span>阶段检查清单 <small>${done}/${items.length}${requiredPending?` · ${requiredPending}项必检未完成`:''}</small></span><button type="button" class="btn btn-xs" onclick="addChecklistItem()">+ 添加</button></div>${rows||'<div class="biz-none">暂无检查项</div>'}</div>`;
+    return `<div class="stage-checklist"><div class="form-subhead"><span>阶段检查清单 <small data-checklist-summary>${stageChecklistSummary(items)}</small></span><button type="button" class="btn btn-xs" onclick="addChecklistItem()">+ 添加</button></div>${rows}</div>`;
 }
 async function toggleStageChecklist(id, completed, control) {
     const project = currentProject, key = editingStageKey;
     const item = project?.stages?.find(stage => stage.key === key)?.checklist?.find(row => row.id === id);
     if (control?.disabled) return;
     if (control) control.disabled = true;
+    const editor = control?.closest('.stage-editor');
+    const request = api('PUT', `/api/projects/${project.id}/stage-checklist/${id}`, {completed});
+    if (editor) (editor.checklistWrites ??= new Set()).add(request);
     try {
-        await api('PUT', `/api/projects/${project.id}/stage-checklist/${id}`, {completed});
-        if (currentProject?.id !== project.id || editingStageKey !== key) return;
-        await refreshProject();
-        if (currentProject?.id === project.id && editingStageKey === key) openStageSlide(key);
+        const saved = await request;
+        if (currentProject?.id !== project.id) return;
+        const items = currentProject.stages.find(stage => stage.key === key)?.checklist || [];
+        const target = items.find(row => row.id === id);
+        if (target) Object.assign(target, {completed}, saved);
+        if (control?.isConnected && editingStageKey === key) {
+            control.closest('.checklist-row')?.classList.toggle('done', completed);
+            const summary = editor?.querySelector('[data-checklist-summary]');
+            if (summary) summary.textContent = stageChecklistSummary(items);
+        }
     } catch (error) {
         if (control?.isConnected) control.checked = !!item?.completed;
         toast('检查项未保存：' + error.message, 'error');
-    } finally { if (control?.isConnected) control.disabled = false; }
+    } finally {
+        editor?.checklistWrites?.delete(request);
+        if (control?.isConnected) control.disabled = false;
+    }
 }
 function addChecklistItem(){showModal('添加检查项',`<div class="modal-form"><div class="form-group"><label>检查内容</label><input id="checkTitle"></div><label class="inline-check"><input type="checkbox" id="checkRequired"> 设为必检项</label></div>`,async()=>{const title=document.getElementById('checkTitle').value.trim();if(!title){toast('请填写检查内容','warning');return false;}await api('POST',`/api/projects/${currentProject.id}/stage-checklist`,{stage_key:editingStageKey,title,required:document.getElementById('checkRequired').checked});closeModal();await refreshProject();openStageSlide(editingStageKey);});}
 function editChecklistItem(id){const s=currentProject.stages.find(x=>x.key===editingStageKey);const item=(s.checklist||[]).find(x=>x.id===id);if(!item)return;showModal('检查项设置',`<div class="modal-form">${item.is_custom?`<div class="form-group"><label>检查内容</label><input id="checkEditTitle" value="${escHtml(item.title)}"></div>`:`<p>${escHtml(item.title)}</p>`}<label class="inline-check"><input type="checkbox" id="checkEditRequired" ${item.required?'checked':''}> 阶段完成前必须检查</label><div class="form-group"><label>备注</label><textarea id="checkEditNotes" rows="2">${escHtml(item.notes||'')}</textarea></div></div>`,async()=>{const data={required:document.getElementById('checkEditRequired').checked,notes:document.getElementById('checkEditNotes').value.trim()};if(item.is_custom)data.title=document.getElementById('checkEditTitle').value.trim();await api('PUT',`/api/projects/${currentProject.id}/stage-checklist/${id}`,data);closeModal();await refreshProject();openStageSlide(editingStageKey);});}
@@ -5645,11 +5678,11 @@ function openStageSlide(key) {
     if(typeof captureElectronicDrafts==='function')captureElectronicDrafts();
 function renderStageBidResults(p) {
     const online=typeof hasInlineOnlineBidding==='function' && hasInlineOnlineBidding(p);
-    const packages=online && !(p.lots || []).length?'':`<section class="biz-sec"><div class="biz-bar"><span>项目包/标段</span><button class="btn btn-xs btn-primary" aria-label="新增项目包或标段" onclick="showLotForm()">+</button></div><div class="biz-body">${(p.lots || []).map(l=>`<div class="biz-row"><span>${escHtml(l.lot_number)} ${escHtml(l.lot_name)} ${l.budget?'¥'+l.budget.toLocaleString():''}</span><a href="javascript:void(0)" onclick="showLotForm(${l.id})">编辑</a></div>`).join('') || '<div class="biz-none">暂无包/标段</div>'}</div></section>`;
+    const packages=online && !(p.lots || []).length?'':`<section class="biz-sec"><div class="biz-bar"><span>项目包/标段</span><button class="btn btn-xs btn-primary" aria-label="新增项目包或标段" onclick="showLotForm()">新增采购包</button></div><div class="biz-body">${(p.lots || []).map(l=>`<div class="biz-row"><span>${escHtml(l.lot_number)} ${escHtml(l.lot_name)} ${l.budget?'¥'+l.budget.toLocaleString():''}</span><a href="javascript:void(0)" onclick="showLotForm(${l.id})">编辑</a></div>`).join('') || '<div class="biz-none">暂无包/标段</div>'}</div></section>`;
     const label=isOnlineProcurementProject(p)?'成交':'中标';
     const specialRows=typeof specialResultStageRows==='function' && !online ? specialResultStageRows(p) : '';
     const specialAction=online?'':'<button type="button" class="btn btn-xs btn-secondary" onclick="showSpecialResultForm()">特殊结果登记</button>';
-    return packages+`<section class="biz-sec"><div class="biz-bar"><span>${label}结果</span>${specialAction}${online?'':'<button class="btn btn-xs btn-primary" aria-label="新增中标或成交结果" onclick="showBidResultForm()">+</button>'}</div><div class="biz-body">${(p.bid_results || []).map(b=>`<div class="biz-row"><span>${escHtml(winningSupplierLabel(p,b))} ${b.lot_number?'['+escHtml(b.lot_number)+']':''} ${b.winning_amount!==null&&b.winning_amount!==undefined&&b.winning_amount!==''?'¥'+b.winning_amount.toLocaleString():escHtml(b.discount_rate || '')} ${b.is_shortlisted?'[入围]':''}</span><a href="javascript:void(0)" onclick="showBidResultForm(${b.id})">编辑</a></div>`).join('') + specialRows || `<div class="biz-none">${online?'请先核对平台结果并完成竞价，成交记录会同时登记。':'暂无'+label+'结果'}</div>`}</div></section>`;
+    return packages+`<section class="biz-sec"><div class="biz-bar"><span>${label}结果</span>${specialAction}${online?'':`<button class="btn btn-xs btn-primary" onclick="showBidResultForm()">登记${label}结果</button>`}</div><div class="biz-body">${(p.bid_results || []).map(b=>`<div class="biz-row"><span>${escHtml(winningSupplierLabel(p,b))} ${b.lot_number?'['+escHtml(b.lot_number)+']':''} ${b.winning_amount!==null&&b.winning_amount!==undefined&&b.winning_amount!==''?'¥'+b.winning_amount.toLocaleString():escHtml(b.discount_rate || '')} ${b.is_shortlisted?'[入围]':''}</span><a href="javascript:void(0)" onclick="showBidResultForm(${b.id})">编辑</a></div>`).join('') + specialRows || `<div class="biz-none">${online?'请先核对平台结果并完成竞价，成交记录会同时登记。':'暂无'+label+'结果'}</div>`}</div></section>`;
 }
 
 function renderStagePublicationLink(stage, project) {
@@ -5669,8 +5702,9 @@ function renderStagePublicationLink(stage, project) {
     }
     const s = p.stages.find(st => st.key === key);
     if (!s) return;
-    if (!p.tender_guarantee && typeof loadTenderGuarantee === 'function' &&
-        ['bid_opening','evaluation','online_bidding','deposit_refund','bid_results','result_publication'].some(module=>stageHasModule(s,module,p))) {
+    const refund = stageHasModule(s,'deposit_refund',p);
+    if (!refund && !p.tender_guarantee && typeof loadTenderGuarantee === 'function' &&
+        ['bid_opening','evaluation','online_bidding','deposit_refund','bid_results','result_publication','archive'].some(module=>stageHasModule(s,module,p))) {
         return loadTenderGuarantee(p).then(()=>{if(currentProject?.id===p.id)openStageSlide(key);}).catch(error=>toast(error.message,'error'));
     }
     if(typeof electronicStageKind==='function' && electronicStageKind(s,p) && !p.electronic_tender){
@@ -5682,9 +5716,8 @@ function renderStagePublicationLink(stage, project) {
     const completion = stageTimestampParts(s.completed_at || s.completed_date);
     const planning = stageTimestampParts(s.planned_at);
     const quotation=typeof onlineBiddingStageKind==='function' && onlineBiddingStageKind(s,p)==='quotation';
-    const refund = stageHasModule(s,'deposit_refund',p);
     const html = `
-        ${refund && typeof renderGuaranteeSection==='function' ? renderGuaranteeSection(p) : ''}
+        ${refund && typeof renderGuaranteeSection==='function' ? `<div data-refund-feedback role="status">${p.tender_guarantee ? '' : '正在读取保证金台账…'}</div><div data-refund-ledger>${p.tender_guarantee ? renderGuaranteeSection(p) : ''}</div>` : ''}
         ${refund?'<details class="online-stage-general refund-stage-general"><summary>阶段状态、计划与备注</summary>':''}
         ${quotation?`<details class="online-stage-general"><summary>${s.completed?'阶段记录与更正（撤销核对）':'阶段计划、时间与备注'}</summary>${s.completed?'<p class="settings-note">更正报价前请填写更正原因，再取消下方完成状态以撤销核对。原成交记录会保留；如公示或后续阶段已确认，请先处理后续确认。</p>':''}`:''}
         <div class="form-group" ${quotation && !s.completed?'hidden':''}>
@@ -5705,7 +5738,7 @@ function renderStagePublicationLink(stage, project) {
                         <span class="toggle-slider toggle-warning"></span>
                     </div>
                     <span class="toggle-label" id="stageSkippedLabel">${s.skipped ? '<span data-ui-icon="⚠️"></span> 已跳过' : '不适用此阶段'}</span>
-                    <span class="toggle-desc">${stageHasModule(s, 'deposit_refund', p) ? '无需保证金时可跳过' : '不适用时可跳过'}</span>
+                    <span class="toggle-desc">${stageHasModule(s, 'deposit_refund', p) ? '无需保证金时可跳过' : ''}</span>
                 </div>
             </div>
         </div>
@@ -5731,18 +5764,18 @@ function renderStagePublicationLink(stage, project) {
         ${stageHasModule(s, 'checklist', p) ? renderStageChecklist(s) : ''}
         ${renderStagePublicationLink(s,p)}
         ${typeof electronicStageKind==='function' && electronicStageKind(s,p)==='opening' ? renderElectronicOpening(p) : ''}
-        ${(stageHasModule(s,'bid_opening',p)||stageHasModule(s,'evaluation',p)||stageHasModule(s,'online_bidding',p)||stageHasModule(s,'result_publication',p)||stageHasModule(s,'bid_results',p)) && typeof renderParticipationSection==='function' ? renderParticipationSection(p,s) : ''}
-        ${refund && typeof renderParticipationSection==='function' ? renderParticipationSection(p,s) : ''}
+        ${!refund && (stageHasModule(s,'bid_opening',p)||stageHasModule(s,'evaluation',p)||stageHasModule(s,'online_bidding',p)||stageHasModule(s,'result_publication',p)||stageHasModule(s,'bid_results',p)) && typeof renderParticipationSection==='function' ? renderParticipationSection(p,s) : ''}
+        ${refund && typeof renderParticipationSection==='function' ? `<div data-refund-roster>${p.tender_guarantee ? renderParticipationSection(p,s) : ''}</div>` : ''}
         ${isOnlineProcurementProject(p) && typeof renderOnlineBiddingInline === 'function' ? renderOnlineBiddingInline(s, p) : ''}
         ${(()=>{
             var h="";
             if(stageHasModule(s,"clarification",p))h+=renderClarificationSection(p);
             if(stageHasModule(s,"bid_opening",p))h+=renderLotResponseSection(p);
-            if(stageHasModule(s,"registration",p) && !(typeof isElectronicTender==='function'&&isElectronicTender(p)))h+=`<div class="biz-sec"><div class="biz-bar"><span>供应商报名</span><span style="display:inline-flex;gap:6px;align-items:center"><select id="regExportScope" class="mini-select" style="width:110px;height:24px;font-size:12px"><option value="current">当前项目</option><option value="all">全部项目</option></select><button class="btn btn-xs" onclick="exportRegistrations()">导出</button><button class="btn btn-xs" onclick="showRegistrationImportDialog()">导入</button></span><button class="btn btn-xs btn-primary" aria-label="新增供应商报名" onclick="showRegistrationForm()">+</button></div><div class="biz-body">${(p.registrations||[]).length?p.registrations.map(r=>{const m=r.registration_method||'线上报名';const isOnline=m==='线上报名';const mTag=`<span style="font-size:11px;padding:1px 6px;border-radius:8px;margin-right:4px;${isOnline?'background:#e6f4ea;color:#1a7f37':'background:#e8f0fe;color:#1a56c4'}">${isOnline?'线上报名':'现场报名/线下报名'}</span>`;const atts=(r.attachments||[]);const attHtml=atts.length?`<div class="biz-attach">${atts.map(a=>`<span class="att-chip"><span data-ui-icon='📎'></span> ${escHtml(a.filename)} <a href="javascript:void(0)" onclick="downloadAttachment(${a.id})" title="下载"><span data-ui-icon="⬇"></span></a>${(a.is_image||a.is_pdf||['doc','docx','xls','xlsx'].includes(a.extension||''))?`<a href="javascript:void(0)" onclick="viewAttachment(${a.id})" title="预览"><span data-ui-icon='👁'></span></a>`:''}<a href="javascript:void(0)" onclick="deleteAttachment(${a.id})" title="删除" style="color:var(--danger)"><span data-ui-icon='🗑'></span></a></span>`).join('')}</div>`:'';return `<div class="biz-row"><span>${mTag}${escHtml(r.company_name)} ${r.lot_number?"["+escHtml(r.lot_number)+"]":""}</span><a href="javascript:void(0)" onclick="showRegistrationForm(${r.id})">编辑</a> <a href="javascript:void(0)" onclick="deleteRegistration(${r.id})" style="color:var(--danger)">删除</a></div>${registrationMemberSummaryHtml(r)}${attHtml}${typeof renderOnlineRegistrationSlot === 'function' ? renderOnlineRegistrationSlot(r,p) : ''}`;}).join(""):"<div class=\"biz-none\">暂无报名记录</div>"}</div></div>`;
+            if(stageHasModule(s,"registration",p) && !(typeof isElectronicTender==='function'&&isElectronicTender(p)))h+=`<div class="biz-sec"><div class="biz-bar"><span>供应商报名</span><span style="display:inline-flex;gap:6px;align-items:center"><select id="regExportScope" class="mini-select" style="width:110px;height:24px;font-size:12px"><option value="current">当前项目</option><option value="all">全部项目</option></select><button class="btn btn-xs" onclick="exportRegistrations()">导出</button><button class="btn btn-xs" onclick="showRegistrationImportDialog()">导入</button></span><button class="btn btn-xs btn-primary" aria-label="新增供应商报名" onclick="showRegistrationForm()">新增报名</button></div><div class="biz-body">${(p.registrations||[]).length?p.registrations.map(r=>{const m=r.registration_method||'线上报名';const isOnline=m==='线上报名';const mTag=`<span style="font-size:11px;padding:1px 6px;border-radius:8px;margin-right:4px;${isOnline?'background:#e6f4ea;color:#1a7f37':'background:#e8f0fe;color:#1a56c4'}">${isOnline?'线上报名':'现场报名/线下报名'}</span>`;const atts=(r.attachments||[]);const attHtml=atts.length?`<div class="biz-attach">${atts.map(a=>`<span class="att-chip"><span data-ui-icon='📎'></span> ${escHtml(a.filename)} <a href="javascript:void(0)" onclick="downloadAttachment(${a.id})" title="下载"><span data-ui-icon="⬇"></span></a>${(a.is_image||a.is_pdf||['doc','docx','xls','xlsx'].includes(a.extension||''))?`<a href="javascript:void(0)" onclick="viewAttachment(${a.id})" title="预览"><span data-ui-icon='👁'></span></a>`:''}<a href="javascript:void(0)" onclick="deleteAttachment(${a.id})" title="删除" style="color:var(--danger)"><span data-ui-icon='🗑'></span></a></span>`).join('')}</div>`:'';return `<div class="biz-row"><span>${mTag}${escHtml(r.company_name)} ${r.lot_number?"["+escHtml(r.lot_number)+"]":""}</span><a href="javascript:void(0)" onclick="showRegistrationForm(${r.id})">编辑</a> <a href="javascript:void(0)" onclick="deleteRegistration(${r.id})" style="color:var(--danger)">删除</a></div>${registrationMemberSummaryHtml(r)}${attHtml}${typeof renderOnlineRegistrationSlot === 'function' ? renderOnlineRegistrationSlot(r,p) : ''}`;}).join(""):"<div class=\"biz-none\">暂无报名记录</div>"}</div></div>`;
             if(stageHasModule(s,"bid_results",p)||stageHasModule(s,"result_publication",p))h+=renderStageBidResults(p);
             if(stageHasModule(s,"winning_notice",p))h+=`<div class="biz-sec"><div class="biz-bar"><span>${isOnlineProcurementProject(p)?'成交通知书领取':'中标通知书领取'}</span><button class="btn btn-xs btn-primary" aria-label="新增通知书领取记录" onclick="showNoticeForm()">+</button></div><div class="biz-body">${(p.notice_deliveries||[]).length?p.notice_deliveries.map(n=>`<div class="biz-row"><span>${escHtml(n.supplier_name)} ${n.lot_number?"["+escHtml(n.lot_number)+"]":""} <b>${escHtml(n.delivery_method || '')}</b></span><a href="javascript:void(0)" onclick="showNoticeForm(${n.id})">编辑</a></div>`).join(""):`<div class="biz-none">暂无${isOnlineProcurementProject(p)?'成交通知书':'中标通知书'}</div>`}</div></div>`;
             if(stageHasModule(s,"service_fee",p))h+=`<div class="biz-sec"><div class="biz-bar"><span>服务费发票</span><button class="btn btn-xs btn-primary" aria-label="新增服务费发票" onclick="showInvoiceForm()">+</button></div><div class="biz-body">${(p.service_fee_invoices||[]).length?p.service_fee_invoices.map(i=>`<div class="biz-row"><span>${escHtml(i.invoice_number||"发票")} ${i.lot_number?"["+escHtml(i.lot_number)+"]":""} ${i.amount?"¥"+i.amount.toLocaleString():""}</span><a href="javascript:void(0)" onclick="showInvoiceForm(${i.id})">编辑</a></div>`).join(""):"<div class=\"biz-none\">暂无发票</div>"}</div></div>`;
-            if(stageHasModule(s,"archive",p))h+=renderArchiveCatalogSection(p);
+            if(stageHasModule(s,"archive",p))h+=(typeof guaranteeReviewNotice === 'function' ? guaranteeReviewNotice(p,true) : '')+renderArchiveCatalogSection(p);
             if(stageHasModule(s,"result_publication",p))h+=renderComplaintSection(p);
             return h?`<div style="margin-top:12px;padding-top:8px;border-top:1px solid var(--border-light)">${h}</div>`:"";
         })()}
@@ -5752,6 +5785,7 @@ function renderStagePublicationLink(stage, project) {
     openSlide(`${sd.icon} 编辑阶段 - ${sd.name}`, `<div class="stage-editor ${quotation?'online-quotation-editor':''}">${typeof renderDeadlineEntry==='function'?renderDeadlineEntry(p,s):''}${content}<div id="stageQuantityCard" aria-live="polite"></div><div class="stage-editor-actions">${actions}</div></div>`);
     const editor = document.querySelector?.('#slideBody .stage-editor');
     if (editor) editor.recordVersion = s.record_version;
+    if (refund && typeof refreshRefundStageLedger === 'function') void refreshRefundStageLedger(p, s, editor);
     if (isOnlineProcurementProject(p) && typeof loadOnlineBiddingInline === 'function') loadOnlineBiddingInline(s,p);
     if(typeof loadStageQuantityCard==='function')loadStageQuantityCard(p,s);
     if(typeof initElectronicCutoff==='function')initElectronicCutoff();
@@ -5759,7 +5793,11 @@ function renderStagePublicationLink(stage, project) {
 
 async function saveStageFromSlide({onlineDraft=false}={}) {
     if (!currentProject || !editingStageKey) return false;
+    const editor = document.querySelector?.('#slideBody .stage-editor');
+    const pid = currentProject.id, key = editingStageKey;
+    if (editor?.checklistWrites?.size) await Promise.allSettled(editor.checklistWrites);
     if(typeof saveElectronicQuotes==='function' && !await saveElectronicQuotes({silent:true}))return false;
+    if (currentProject?.id !== pid || editingStageKey !== key || editor !== document.querySelector?.('#slideBody .stage-editor')) return false;
     if (currentProject.is_terminated) { toast('项目已关闭，无法保存阶段', 'error'); return false; }
     const isSkipped = document.getElementById('stageSkipped').checked;
     const completed = onlineDraft ? !!currentProject.stages.find(stage=>stage.key===editingStageKey)?.completed : isSkipped ? true : document.getElementById('stageCompleted').checked;
@@ -5778,7 +5816,6 @@ async function saveStageFromSlide({onlineDraft=false}={}) {
         skipped: isSkipped,
         notes: document.getElementById('stageNotes').value,
     };
-    const editor = document.querySelector?.('#slideBody .stage-editor');
     if (editor?.recordVersion !== undefined) data.record_version = editor.recordVersion;
     if (!isSkipped) {
         data.completed_date = completedValue?.slice(0,10) || null;
@@ -5792,17 +5829,16 @@ async function saveStageFromSlide({onlineDraft=false}={}) {
         const el = document.getElementById(id);
         if (el) data[field] = el.value.trim();
     }
-    const pid=currentProject.id, key=editingStageKey;
     const fields=[...(document.querySelectorAll?.('#onlineBiddingInline input,#onlineBiddingInline select,[data-online-review] input,[data-online-review] select') || [])].map(el=>[el.id,el.value]);
     const signature=JSON.stringify([pid,key,onlineDraft,data,fields]);
     const active=saveStageFromSlide.active;
     if(active) {
-        if(active.signature===signature)return active.promise;
-        await active.promise;
-        if(currentProject?.id!==pid || editingStageKey!==key)return false;
+        if(active.editor===editor && active.signature===signature)return active.promise;
+        const saved = await active.promise;
+        if((active.editor===editor && !saved) || currentProject?.id!==pid || editingStageKey!==key || editor!==document.querySelector?.('#slideBody .stage-editor'))return false;
         return saveStageFromSlide({onlineDraft});
     }
-    const job={signature};
+    const job={signature,editor};
     saveStageFromSlide.active=job;
     job.promise=(async()=>{
         try {
@@ -6652,8 +6688,8 @@ function showNewProjectModal() {
 
     const html = `<section class="new-project-form">
         <div class="new-project-fields">
-        <div class="form-group new-project-full"><label for="npName">项目名称 *</label><input id="npName" placeholder="请输入项目名称"></div>
-        <div class="form-group"><label for="npNumber">项目编号 *</label><input id="npNumber" value="${autoNumber}"></div>
+        <div class="form-group new-project-full"><label for="npName">项目名称 *</label><input id="npName" required placeholder="请输入项目名称"></div>
+        <div class="form-group"><label for="npNumber">项目编号 *</label><input id="npNumber" required value="${autoNumber}"></div>
         <div class="form-group"><label for="npMethod">采购方式 *</label>
             <select id="npMethod" required aria-describedby="npMethodError" onchange="this.removeAttribute('aria-invalid');document.getElementById('npMethodError').hidden=true;syncNewProjectMethod()">${procurementSelectOptions()}</select><span id="npMethodError" role="alert" hidden>请选择采购方式</span>
         </div>
@@ -6765,8 +6801,14 @@ async function createProject() {
         no_deposit: document.getElementById('npNoDeposit').checked,
         ...(!document.getElementById('npNoDeposit').checked && document.getElementById('npDepositAmount')?.value.trim()?{deposit_required_amount:document.getElementById('npDepositAmount').value.trim()}:{}),
     };
+    const form = document.getElementById('npName')?.closest?.('.new-project-form');
+    const errors = {npName: data.name ? '' : '请填写项目名称', npNumber: data.number ? '' : '请填写项目编号'};
+    window.PMForms?.showErrors(form, errors);
     if (!data.name || !data.number) {
-        toast('❌ 项目编号和名称不能为空', 'error');
+        if (!window.PMForms) {
+            document.getElementById(data.name ? 'npNumber' : 'npName').focus();
+            toast(errors.npName || errors.npNumber, 'warning');
+        }
         return;
     }
     const methodField = document.getElementById('npMethod');
@@ -7820,7 +7862,7 @@ function renderSettingsView() {
             <label>默认导出年份</label>
             <select id="defaultExportYear" data-immediate-setting onchange="setDefaultExportYear(this.value)">
               <option value="">全部年份</option>
-              ${[...new Set([...(Array.isArray(typeof projectYearSummary !== 'undefined' ? projectYearSummary?.years : null) ? projectYearSummary.years.map(item => item?.year).filter(y => y && y !== '未设置') : []), ...allProjects.map(p => p.year).filter(Boolean)])].sort((a,b)=>String(b).localeCompare(String(a))).map(y => `<option value="${escHtml(String(y))}" ${String(y) === defaultExportYear ? 'selected' : ''}>${escHtml(String(y))}</option>`).join('')}
+              ${[...new Set([...(Array.isArray(typeof projectYearSummary !== 'undefined' ? projectYearSummary?.years : null) ? projectYearSummary.years.map(item => item?.year).filter(y => y && y !== '未设置') : []), ...allProjects.map(p => p.year)].map(y => String(y ?? '').trim()).filter(y => /^\d{4}$/.test(y)))].sort((a,b)=>String(b).localeCompare(String(a))).map(y => `<option value="${escHtml(String(y))}" ${String(y) === defaultExportYear ? 'selected' : ''}>${escHtml(String(y))}</option>`).join('')}
             </select>
           </div><p class="settings-note">客户端使用已配置的保存位置；网页端使用浏览器下载设置。</p></section>${saveSettingsCard}<div id="backupDirectoryHost" class="settings-card-host-wide">${renderBackupDirectoryCard()}</div>${uploadLimitCard}${typeof renderColdArchiveSettingsCard==='function'?renderColdArchiveSettingsCard():''}<div id="recycleBinHost" class="settings-card-host-wide">${typeof renderRecycleBinCard==='function'?renderRecycleBinCard():''}</div>${dataCard}`,
         system: `${autoStartCard}${lanCard}`,
@@ -7890,7 +7932,7 @@ function openRecipientGroupDrawer(groupId) {
           <div class="recipient-drawer-section"><strong>提醒类型</strong><div class="recipient-drawer-checks">${Object.entries(REMINDER_EVENT_META).map(([type, meta]) => `<label><input type="checkbox" data-recipient-event value="${type}" ${recipientGroupDraft.event_types.includes(type) ? 'checked' : ''} onchange="refreshRecipientGroupDrawerFields()"><span>${meta.label}</span></label>`).join('')}</div></div>
           <div class="recipient-drawer-section"><strong>邮件内容</strong><small>先选提醒类型，再分别勾选内容；公共信息对本组已选类型共用。</small><div id="recipientGroupFieldChecks">${renderRecipientGroupFieldChecks(applicableFields, recipientGroupDraft.content_fields)}</div></div>
           <div id="recipientDuplicateWarning">${renderRecipientDuplicateWarning(recipientGroupDraft, groups.map(group => group.id === recipientGroupDraft.id ? recipientGroupDraft : group))}</div>
-          <div id="recipientGroupPreview" class="reminder-preview-panel" style="display:none"><strong>邮件预览</strong><div class="reminder-preview-field"><label>主题</label><pre data-preview-subject></pre></div><div class="reminder-preview-field"><label>正文</label><pre data-preview-body></pre></div></div>
+          <div id="recipientGroupPreview" role="status" class="reminder-preview-panel" style="display:none"><strong>邮件预览</strong><div class="reminder-preview-field"><label>主题</label><pre data-preview-subject></pre></div><div class="reminder-preview-field"><label>正文</label><pre data-preview-body></pre></div></div>
         </div>
         <div class="recipient-group-drawer-actions"><button class="btn btn-secondary" onclick="previewRecipientGroup('${escHtml(recipientGroupDraft.id)}')">预览</button><button class="btn btn-secondary" data-group-test onclick="sendRecipientGroupTest('${escHtml(recipientGroupDraft.id)}')">发送测试</button><button class="btn btn-primary" onclick="saveRecipientGroupDraft()">保存收件组</button></div>
       </aside>`;
@@ -8045,7 +8087,6 @@ async function previewRecipientGroup(groupId) {
             panel.querySelector('[data-preview-body]').textContent = result.preview.body || '';
             panel.style.display = '';
         }
-        toast(result.message || '邮件预览已生成', 'success');
     } catch (error_) { toast(error_.message || '邮件预览生成失败', 'error'); }
 }
 
@@ -8939,7 +8980,7 @@ function showRegistrationForm(id) {
     _registrationMemberDraft = normalizeConsortiumMembers(r?.consortium_members);
     if (bidderType === 'consortium' && !_registrationMemberDraft.length) _registrationMemberDraft.push({company_name:''});
     const lotOptions = registrationLotOptions(p, r);
-    const regMethod = r ? (r.registration_method || '线上报名') : '线上报名';
+    const regMethod = r ? (r.registration_method || '线上报名') : '现场报名/线下报名';
     const isOnline = regMethod === '线上报名';
     const html = `<div class="modal-form" id="registrationForm">
         <div class="form-group"><label for="regLotId">所属包</label><select id="regLotId">${lotOptions}</select></div>
@@ -8950,7 +8991,7 @@ function showRegistrationForm(id) {
             <div id="regConsortiumRows">${renderConsortiumMemberRows(_registrationMemberDraft)}</div>
             <small>成员资料分别填写，报名附件仍由牵头单位统一登记。最多20个成员；联合体只计一家报名。</small>
         </div>
-        <div class="form-group"><label for="regMethod">报名方式</label><select id="regMethod" onchange="document.getElementById('regAttachWrap').style.display=this.value==='线上报名'?'block':'none'"><option value="现场报名/线下报名" ${regMethod==='现场报名/线下报名'||regMethod==='现场报名'||regMethod==='线下报名'?'selected':''}>现场报名/线下报名</option><option value="线上报名" ${regMethod==='线上报名'?'selected':''}>线上报名（需上传扫描件）</option></select></div>
+        <div class="form-group"><label for="regMethod">报名方式</label><select id="regMethod" onchange="document.getElementById('regAttachWrap').style.display=this.value==='线上报名'?'block':'none'"><option value="现场报名/线下报名" ${regMethod==='现场报名/线下报名'||regMethod==='现场报名'||regMethod==='线下报名'?'selected':''}>现场报名/线下报名</option><option value="线上报名" ${regMethod==='线上报名'?'selected':''}>线上报名</option></select></div>
         <div class="form-group"><label for="regAddress">公司地址</label><input id="regAddress" value="${escHtml(r ? r.company_address : '')}"></div>
         <div class="form-group"><label for="regLegal">法定代表人</label><input id="regLegal" value="${escHtml(r ? r.legal_representative : '')}"></div>
         <div class="form-group"><label for="regManager">投标负责人</label><input id="regManager" value="${escHtml(r ? r.bid_manager : '')}"></div>
@@ -8959,7 +9000,7 @@ function showRegistrationForm(id) {
         <div class="form-group"><label for="regDate">获取日期</label><input type="date" id="regDate" value="${r && r.acquisition_date ? r.acquisition_date : ''}"></div>
         <div class="form-group"><label for="regNotes">备注</label><textarea id="regNotes" rows="2">${escHtml(r ? r.notes : '')}</textarea></div>
         <div id="regAttachWrap" style="display:${isOnline ? 'block' : 'none'}">
-        <div class="form-group"><label for="regFiles">报名登记资料（扫描件附件）</label><input type="file" id="regFiles" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.zip,.rar"></div>
+        <div class="form-group"><label for="regFiles">报名扫描件（选填）</label><input type="file" id="regFiles" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.zip,.rar"></div>
         ${id && (r.attachments||[]).length ? `<div class="form-group"><label>已上传附件</label><div class="file-chips">${(r.attachments||[]).map(a=>`<span class="chip"><span data-ui-icon='📎'></span> ${escHtml(a.filename)} <a href="javascript:void(0)" onclick="downloadAttachment(${a.id})">下载</a></span>`).join('')}</div></div>` : ''}
         </div>
     </div>`;
@@ -9112,7 +9153,7 @@ async function exportRegistrations() {
 }
 
 function downloadImportTemplate(kind) {
-    const projectQuery = kind === 'registrations' && currentProject?.id
+    const projectQuery = ['registrations','decrypted-suppliers'].includes(kind) && currentProject?.id
         ? `&project_id=${encodeURIComponent(currentProject.id)}`
         : '';
     const url = `/api/import/templates?kind=${kind}${projectQuery}${isDesktopApp() ? '&save=1' : ''}`;
@@ -9182,9 +9223,12 @@ function showProjectImportDialog() {
 function showRegistrationImportDialog() {
     const p = currentProject;
     if (!p) return;
-    showModal('导入供应商报名', `
+    const decrypted = typeof isElectronicTender === 'function' && isElectronicTender(p);
+    const template = decrypted ? 'decrypted-suppliers' : 'registrations';
+    const instructions = decrypted ? '按包号填写已解密的公司名称或联合体牵头单位，联合体成员可在第二张表填写。导入后在开标阶段登记报价。' : '模板支持单独投标、联合体成员、所属包、报名方式及全部联系人字段；公司名称或联合体牵头单位为必填。';
+    showModal(decrypted ? '导入解密供应商' : '导入供应商报名', `
         <div class="modal-form">
-            <p class="biz-none" style="color:var(--text3)">当前项目：${escHtml(p.name || p.number)}。模板支持单独投标、联合体成员、所属包、报名方式及全部联系人字段；公司名称或联合体牵头单位为必填。<a href="javascript:void(0)" onclick="downloadImportTemplate('registrations')"><span data-ui-icon='📄'></span> 下载导入模板</a></p>
+            <p class="biz-none" style="color:var(--text3)">当前项目：${escHtml(p.name || p.number)}。${instructions}<a href="javascript:void(0)" onclick="downloadImportTemplate('${template}')"><span data-ui-icon='📄'></span> 下载导入模板</a></p>
             <div class="form-group"><label for="registrationImportFile">选择文件</label><input type="file" id="registrationImportFile" accept=".xlsx"></div>
         </div>
     `, async () => {
@@ -9328,7 +9372,7 @@ function renderComplaintSection(p) {
             <div style="margin-top:2px"><a href="javascript:void(0)" onclick="showComplaintProcess(${c.id})"><b>查看办理过程</b></a>　${actions}</div>
         </div>`;
     }).join('') : "<div class=\"biz-none\">暂无质疑/投诉</div>";
-    return `<div class="biz-sec"><div class="biz-bar"><span>质疑与投诉</span><button class="btn btn-xs btn-primary" aria-label="新增质疑或投诉" onclick="showComplaintForm()">+</button></div><div class="biz-body">${rows}</div></div>`;
+    return `<div class="biz-sec"><div class="biz-bar"><span>质疑与投诉</span><button class="btn btn-xs btn-primary" onclick="showComplaintForm()">登记质疑或投诉</button></div><div class="biz-body">${rows}</div></div>`;
 }
 
 function complaintStatusTag(status) {
@@ -9935,7 +9979,7 @@ function renderPriorityAction(item) {
             <small class="command-action-meta">${escHtml(planned)} · ${escHtml(owner)}</small>
         </span>
         <span class="command-action-time">${escHtml(commandUrgencyLabel(item))}</span>
-        <span class="command-action-arrow" aria-hidden="true">→</span>
+        <span class="command-action-arrow" aria-hidden="true">办理 ›</span>
     </button>`;
 }
 
@@ -10006,7 +10050,8 @@ function renderNearestNodeCountdown(node, now = new Date()) {
     const display = overdue
         ? {days: 0, hours: 0, minutes: 0, seconds: 0}
         : {days: parts.days, hours: parts.hours, minutes: parts.minutes, seconds: parts.seconds};
-    const countdown = `<strong class="${overdue ? 'is-overdue' : ''}" role="timer" aria-label="${escHtml(commandCountdownLabel(parts))}"><b data-countdown-unit="days">${display.days}</b><small>天</small><b data-countdown-unit="hours">${String(display.hours).padStart(2, '0')}</b><small>时</small><b data-countdown-unit="minutes">${String(display.minutes).padStart(2, '0')}</b><small>分</small><b data-countdown-unit="seconds">${String(display.seconds).padStart(2, '0')}</b><small>秒</small></strong>`;
+    const showSeconds = !overdue && parts.days === 0 && /开标|竞价/.test(node.stageName || node.stageKey || '');
+    const countdown = showSeconds ? `<strong class="${overdue ? 'is-overdue' : ''}" role="timer" aria-label="${escHtml(commandCountdownLabel(parts))}"><b data-countdown-unit="days">${display.days}</b><small>天</small><b data-countdown-unit="hours">${String(display.hours).padStart(2, '0')}</b><small>时</small><b data-countdown-unit="minutes">${String(display.minutes).padStart(2, '0')}</b><small>分</small><b data-countdown-unit="seconds">${String(display.seconds).padStart(2, '0')}</b><small>秒</small></strong>` : `<time class="command-node-date" datetime="${escHtml(String(node.plannedAt))}">${escHtml(commandDisplayPlan(node.plannedAt))}</time>`;
     const overdueBadge = overdue ? '<span class="command-node-status is-overdue">已逾期</span>' : '';
     return `<div class="command-node-countdown" data-command-deadline="${escHtml(String(node.plannedAt ?? ''))}" data-command-node-project="${escHtml(String(node.projectId ?? ''))}" data-command-node-stage="${escHtml(String(node.stageKey ?? ''))}">
         <div class="command-node-time">${countdown}${overdueBadge}</div>
@@ -10186,6 +10231,10 @@ function renderCommandCenterDashboard(model, now = new Date()) {
         </header>
 
         <section class="command-overview-grid">
+            <article class="command-panel command-action-queue">
+                <div class="command-panel-head"><div><span>待办节点</span><small>按紧急程度排序，点击直接处理对应阶段</small></div><button type="button" class="btn btn-ghost btn-sm" data-command-action="open-metric-list" data-metric="pending">全部待办 ${totalActionsCount}</button></div>
+                <div id="commandTaskArea">${renderCommandTaskArea(model)}</div>
+            </article>
             <article class="command-node-card" data-command-node-card>
                 <i class="command-node-accent" aria-hidden="true"></i>
                 <header class="command-node-head">
@@ -10208,10 +10257,6 @@ function renderCommandCenterDashboard(model, now = new Date()) {
         </section>
 
         <section class="command-content-grid">
-            <article class="command-panel command-action-queue">
-                <div class="command-panel-head"><div><span>待办节点</span><small>按紧急程度排序，点击直接处理对应阶段</small></div><button type="button" class="btn btn-ghost btn-sm" data-command-action="open-metric-list" data-metric="pending">全部待办 ${totalActionsCount}</button></div>
-                <div id="commandTaskArea">${renderCommandTaskArea(model)}</div>
-            </article>
             <article class="command-panel command-risk-panel">
                 <div class="command-panel-head"><div><span>风险事项</span><small>逾期、质疑与投诉</small></div><b class="${riskProjects.length > 0 ? 'has-risk' : 'is-zero'}" data-metric-zero="${riskProjects.length > 0 ? 'false' : 'true'}">${riskProjects.length}</b></div>
                 <div class="command-risk-list">${riskProjects.map(project => `<button type="button" data-command-action="select-project" data-project-id="${escHtml(String(project.id ?? ''))}">
@@ -10906,7 +10951,7 @@ function updateCommandCountdown(root = document, now = new Date()) {
                 target.classList.add('is-ticking');
             }
         });
-        node.setAttribute('aria-label', commandCountdownLabel(parts));
+        if (node.querySelector('[role="timer"]')) node.setAttribute('aria-label', commandCountdownLabel(parts));
         // 节点标签：逾期时红色
         const tag = node.closest('.command-node-card')?.querySelector?.('.command-node-tag');
         if (tag) tag.classList.toggle('is-overdue', parts.overdue);
@@ -11611,7 +11656,7 @@ function ensureChartBoardWorkspace() {
             nav.type = 'button';
             nav.className = 'nav-item';
             nav.dataset.view = 'chart-board';
-            nav.innerHTML = '<span class="nav-icon" aria-hidden="true">▥</span><span>图表看板</span>';
+            nav.innerHTML = '<svg class="workspace-icon" data-name="charts" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v17h19" fill="none" stroke="#276DBD"/><rect x="6" y="12" width="3.8" height="5.5" rx="1" fill="#BBD6F3"/><rect x="11.5" y="8" width="3.8" height="9.5" rx="1" fill="#629DE0"/><rect x="17" y="3.5" width="3.8" height="14" rx="1" fill="#276DBD"/></svg><span>图表看板</span>';
             nav.addEventListener('click', () => {
                 switchView('chart-board');
                 if (typeof closeSidebar === 'function') closeSidebar();
@@ -12645,6 +12690,8 @@ function renderDeviceAdmissionPanel() {
     const empty = (title, description) => `<div class="device-access-empty"><span aria-hidden="true">○</span><strong>${title}</strong><p>${description}</p></div>`;
     const keyring = deviceAdmissionState.keyring;
     const enabled = Boolean(summary.admission_enabled);
+    const hasRecords = pending > 0 || Number(summary.approved_waiting) > 0
+        || [deviceAdmissionState.devices, deviceAdmissionState.observed, deviceAdmissionState.rejected].some(rows => rows.length);
     const migrationCard = keyring ? `<details class="settings-card device-access-section device-access-migration">
         <summary class="device-migration-heading"><span><strong>授权迁移</strong><span class="device-migration-description">仅换电脑时使用，保留原浏览器的设备授权</span></span><span class="device-keyring-status">${keyring.ready ? '已就绪' : '未就绪'}<span class="device-migration-chevron" aria-hidden="true">⌄</span></span></summary>
         <p class="device-migration-notice">在旧电脑生成迁移码，再到新电脑导入。迁移后请保持原访问地址，并保留浏览器 Cookie。</p>
@@ -12658,20 +12705,13 @@ function renderDeviceAdmissionPanel() {
         <div class="settings-card-head"><div><h2>设备准入开关</h2><p>${enabled ? '已开启：新浏览器必须提交申请并经管理员批准。' : '已关闭：局域网设备无需申请即可登录，系统仍会记录连接信息。'}</p></div>
           <button type="button" class="device-admission-toggle ${enabled ? 'enabled' : ''}" role="switch" aria-checked="${enabled}" data-device-action="toggle-admission" data-device-enabled="${enabled ? '0' : '1'}"><span></span>${enabled ? '已开启' : '已关闭'}</button>
         </div>
-        <p class="device-access-config-note">关闭时无需申请；重新开启后，未获授权的浏览器仍需申请。</p>
       </section>
-      <div class="device-access-summary" aria-label="设备准入概况">
-        <div><span>待审批</span><strong>${pending}</strong></div>
-        <div><span>等待领取</span><strong>${deviceAdmissionNumber(summary.approved_waiting)}</strong></div>
-        <div><span>已授权设备</span><strong>${deviceAdmissionNumber(summary.devices ?? deviceAdmissionState.devices.length)}</strong></div>
-        <div><span>当前启用</span><strong>${deviceAdmissionNumber(summary.enabled)}</strong></div>
-        <div><span>已连接设备</span><strong>${deviceAdmissionNumber(summary.observed ?? deviceAdmissionState.observed.length)}</strong></div>
-      </div>
       <div class="device-access-live" aria-live="polite" ${deviceAdmissionState.loading || deviceAdmissionState.error ? '' : 'hidden'}>${deviceAdmissionState.loading ? '正在加载设备准入数据…' : escHtml(deviceAdmissionState.error || '')}</div>
-      <section class="settings-card device-access-section device-access-pending"><div class="settings-card-head"><div><h2>待审批申请 <span class="device-section-count">${pending}</span></h2><p>核对申请人和来源地址，确认后批准访问。</p></div><button type="button" class="btn btn-secondary btn-sm" data-device-action="refresh">刷新</button></div><div class="device-access-grid">${deviceAdmissionState.requests.length ? deviceAdmissionState.requests.map(item => renderDeviceRequestCard(item)).join('') : empty('暂无待审批申请', '新设备提交申请后，会显示在这里。')}</div></section>
+      ${hasRecords ? `<section class="settings-card device-access-section device-access-pending"><div class="settings-card-head"><div><h2>待审批申请 <span class="device-section-count">${pending}</span></h2><p>核对申请人和来源地址，确认后批准访问。</p></div><button type="button" class="btn btn-secondary btn-sm" data-device-action="refresh">刷新</button></div><div class="device-access-grid">${deviceAdmissionState.requests.length ? deviceAdmissionState.requests.map(item => renderDeviceRequestCard(item)).join('') : empty('暂无待审批申请', '新设备提交申请后，会显示在这里。')}</div></section>
       <section class="settings-card device-access-section device-access-observed"><div class="settings-card-head"><div><h2>已连接设备 <span class="device-section-count">${deviceAdmissionState.observed.length}</span></h2><p>准入关闭期间的连接记录，展开分组可查看每条连接。</p></div>${deviceAdmissionState.observed.length?`<label>分组方式 <select onchange="changeObservedGrouping(this.value)"><option value="account" ${observedGroupBy==='account'?'selected':''}>按登录账号</option><option value="ip" ${observedGroupBy==='ip'?'selected':''}>按最近 IP</option></select></label>`:''}</div><div id="observedGroups">${deviceAdmissionState.observed.length ? renderObservedGroups(deviceAdmissionState.observed,observedGroupBy) : empty('暂无连接记录', '准入关闭时，局域网浏览器访问后会自动记录。')}</div></section>
-      <section class="settings-card device-access-section device-access-approved"><div class="settings-card-head"><div><h2>已授权设备 <span class="device-section-count">${deviceAdmissionState.devices.length}</span></h2><p>停用后可以恢复；永久撤销后需重新申请。</p></div></div><div class="device-access-grid">${deviceAdmissionState.devices.length ? deviceAdmissionState.devices.map(renderApprovedDeviceCard).join('') : empty('暂无已授权设备', '开启准入并批准申请后，在这里管理设备授权。')}</div></section>
-      <section class="settings-card device-access-section device-access-rejected"><div class="settings-card-head"><div><h2>最近拒绝</h2><p>保留最近的拒绝记录，便于核对。</p></div></div><div class="device-access-grid">${deviceAdmissionState.rejected.length ? deviceAdmissionState.rejected.slice(0, 20).map(item => renderDeviceRequestCard(item, true)).join('') : empty('暂无拒绝记录', '被拒绝的申请会显示在这里。')}</div></section>
+      <section class="settings-card device-access-section device-access-approved"><div class="settings-card-head"><div><h2>设备授权记录 <span class="device-section-count">${deviceAdmissionState.devices.length}</span></h2><p>当前启用 ${deviceAdmissionState.devices.filter(item => item.enabled && !item.revoked_at).length} 台，等待领取 ${deviceAdmissionNumber(summary.approved_waiting)} 台。</p></div></div><div class="device-access-grid">${deviceAdmissionState.devices.length ? deviceAdmissionState.devices.map(renderApprovedDeviceCard).join('') : empty('暂无已授权设备', '开启准入并批准申请后，在这里管理设备授权。')}</div></section>
+      <section class="settings-card device-access-section device-access-rejected"><div class="settings-card-head"><div><h2>最近拒绝</h2><p>保留最近的拒绝记录，便于核对。</p></div></div><div class="device-access-grid">${deviceAdmissionState.rejected.length ? deviceAdmissionState.rejected.slice(0, 20).map(item => renderDeviceRequestCard(item, true)).join('') : empty('暂无拒绝记录', '被拒绝的申请会显示在这里。')}</div></section>` : ''}
+      ${!hasRecords && !deviceAdmissionState.loading && !deviceAdmissionState.error ? '<section class="settings-card"><p>暂无设备申请</p><button type="button" class="btn btn-secondary btn-sm" data-device-action="refresh">刷新</button></section>' : ''}
       ${migrationCard}
     </div>`;
 }
@@ -13402,7 +13442,7 @@ function ensurePurchaserBoardWorkspace() {
             nav.type = 'button';
             nav.className = 'nav-item';
             nav.dataset.view = 'purchasers';
-            nav.innerHTML = "<span class=\"nav-icon\"><span data-ui-icon='🏢'></span></span><span>按采购人分类</span>";
+            nav.innerHTML = '<svg class="workspace-icon" data-name="purchasers" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21V5l11-3v19" fill="#276DBD"/><path d="M13 9h6v5h-6z" fill="#BBD6F3"/><path d="M5.5 8v1m4-2v1m-4 4v1m4-2v1" stroke="white"/><circle cx="17" cy="14" r="3" fill="#629DE0"/><path d="M11.5 22c0-6.5 11-6.5 11 0" fill="#629DE0"/></svg><span>按采购人分类</span>';
             nav.onclick = () => switchView('purchasers');
             procureNav.insertAdjacentElement('afterend', nav);
         }
@@ -14100,7 +14140,30 @@ async function loadTenderGuarantee(project=currentProject,{force=false}={}) {
     }
     const ledger=await tenderLedgerRequests.get(key);
     if(!ledger?.data)throw new Error('参与与保证金数据加载失败');
+    if ((project.tender_guarantee?.revision ?? -1) > ledger.revision) return project.tender_guarantee;
     project.tender_guarantee=ledger;return ledger;
+}
+
+async function refreshRefundStageLedger(project, stage, editor) {
+    const section = editor?.querySelector?.('[data-refund-ledger]');
+    if (!section) return;
+    const displayed = project.tender_guarantee;
+    const feedback = editor.querySelector('[data-refund-feedback]');
+    const isCurrent = () => currentProject?.id === project.id && editor.isConnected && editor.closest('#slidePanel.open');
+    try {
+        const saved = await loadTenderGuarantee(project, {force:true});
+        if (!isCurrent()) return;
+        const latest = currentProject.tender_guarantee;
+        const ledger = (latest?.revision ?? -1) > saved.revision ? latest : saved;
+        currentProject.tender_guarantee = ledger;
+        feedback.textContent = '';
+        if (JSON.stringify(displayed) === JSON.stringify(ledger)) return;
+        section.innerHTML = renderGuaranteeSection(currentProject);
+        editor.querySelector('[data-refund-roster]').innerHTML = renderParticipationSection(currentProject, stage);
+        if (typeof refreshAccountAccessControls === 'function') refreshAccountAccessControls();
+    } catch (error) {
+        if (isCurrent()) feedback.textContent = '保证金台账刷新失败，重新打开阶段可重试。';
+    }
 }
 function tgExpectedAmount(p,lotId){const amounts=p.tender_guarantee?.data?.amounts||[];return amounts.find(x=>String(x.lot_id??'')===String(lotId??''))?.amount??amounts.find(x=>x.lot_id===null)?.amount??'';}
 function tgInsufficient(p,row,lotId){const expected=tgExpectedAmount(p,lotId);return !p.no_deposit&&p.tender_guarantee?.policy?.strict_results!==false&&expected!==''&&['paid','unpaid'].includes(row?.deposit_status)&&Number(row.deposit_amount||0)<Number(expected);}
@@ -14119,7 +14182,8 @@ function tgStatus(text,kind) { return `<span class="tg-status tg-status-${['vali
 function renderParticipationSection(p,s) {
     const ledger=p?.tender_guarantee;
     if (!ledger) return '<div class="settings-note warning">参与名单尚未加载，请重新打开阶段。</div>';
-    const rows=(p.registrations||[]).map(r=>{const x=(ledger.data.records||[]).find(v=>String(v.registration_id)===String(r.id))||{};
+    const roster=ledger.roster || p.registrations || [];
+    const rows=roster.map(r=>{const x=(ledger.data.records||[]).find(v=>String(v.registration_id)===String(r.id))||{};
         const outstanding=x.deposit_status==='paid'&&Number(x.deposit_amount)>Number(x.refunded_amount||0);
         const cash=p.no_deposit?(outstanding?`<div class="tg-muted">历史缴款待退 ¥${(Number(x.deposit_amount)-Number(x.refunded_amount||0)).toFixed(2)}</div>`:''):`<div class="tg-muted">${escHtml(tgLabel(x.deposit_status||'unknown'))}${x.deposit_status==='paid'?` · 实缴 ¥${escHtml(x.deposit_amount)} · 已退 ¥${escHtml(x.refunded_amount||'0')}`:''}</div>`;
         const action=p.no_deposit?(outstanding?`<button class="btn btn-sm btn-secondary" onclick="showGuaranteeRefundForm(${Number(r.id)})">处理历史退款</button>`:''):`<button class="btn btn-sm btn-secondary" onclick="showGuaranteePaymentForm(${Number(r.id)})">登记缴款</button>`;
@@ -14127,7 +14191,7 @@ function renderParticipationSection(p,s) {
     }).join('');
     const stale=ledger.data.stale||ledger.summary?.stale,confirmed=ledger.data.confirmed&&!stale;
     const content=`<section class="tg-section"><div class="tg-heading"><h4>实际参与与有效投标</h4>${p.no_deposit?'':'<button class="btn btn-sm btn-secondary" onclick="showGuaranteeAmountForm()">保证金金额</button>'}${tgStatus(stale?'名单发生变化，请重新核对':confirmed?'名单已确认':'名单待确认',confirmed?'valid':'pending')}</div><p class="tg-muted">逐一核对实际参与、文件接收和有效性；报名记录不会自动成为有效投标。</p>${ledger.policy?.strict_results===false?'<div class="settings-note">历史已完成结果保留原供应商选项，登记不会改写既有结果。</div>':''}${rows||'<div class="empty-state">暂无报名记录</div>'}${rows?`<button type="button" class="btn ${confirmed?'btn-secondary':'btn-primary'} btn-sm" onclick="confirmTenderRoster()">${confirmed?'重新核对':'确认已核对参与名单'}</button>`:''}</section>`;
-    return confirmed ? `<details class="online-participation"><summary>实际参与名单已确认 · ${(p.registrations || []).length} 家（展开核对）</summary>${content}</details>` : content;
+    return confirmed ? `<details class="online-participation"><summary>实际参与名单已确认 · ${roster.length} 家（展开核对）</summary>${content}</details>` : content;
 }
 function tgRuleGroup(l,lot,scope){return (l.data.rules||[]).filter(r=>(r.lot_id??null)===(lot??null)&&r.scope===scope);}
 function tgPrimaryRule(rows){return rows.find(r=>r.enabled)||rows.at(-1);}
@@ -14165,7 +14229,34 @@ async function showGuaranteeRules(){
         const group=tgRuleGroup(l,lot,scope),r=tgPrimaryRule(group),old=group.filter(x=>x!==r);
         return `<article class="tg-rule-row" data-rule-group="${lot==null?'whole':Number(lot)}:${scope}"><div class="tg-rule-row-head"><div><strong>${escHtml(tgLabel(scope))}</strong><span class="tg-muted">${r?(r.enabled?'已启用':'未启用'):'未设置'}</span></div><button type="button" class="btn btn-sm ${r?'btn-secondary':'btn-primary'}" data-rule-id="${escHtml(r?.id||'')}" data-lot="${lot==null?'':Number(lot)}" data-scope="${scope}" onclick="showGuaranteeRuleForm(this.dataset.ruleId||null,{lot_id:this.dataset.lot?Number(this.dataset.lot):null,scope:this.dataset.scope})">${r?'编辑规则':'设置规则'}</button></div><p class="tg-muted">${r?escHtml(tgRuleSummary(p,r)):'设置并启用后，按该类别计算退还日期。'}</p>${old.length?`<details><summary>历史停用记录（${old.length}条）</summary><p class="tg-muted">原记录保留；不重复参与计算。可核对后移除停用配置，缴退记录与审计历史保留。</p>${old.map(o=>`<div class="tg-rule-history"><span>${escHtml(tgRuleSummary(p,o))}</span><button type="button" class="btn btn-xs btn-secondary" data-rule-id="${escHtml(o.id)}" onclick="tgRemoveDisabledRule(this.dataset.ruleId)">移除此停用记录</button></div>`).join('')}</details>`:''}</article>`;
     }).join('')}</section>`).join('');
-    showModal('保证金退还规则',`<div class="modal-form tg-form"><p class="settings-note">每个采购包、每类供应商管理一条规则。再次设置会编辑原规则；未启用的规则不计算退还日期。</p><p class="tg-muted">实际完成日期优先；阶段未完成时按计划日期在日历显示预计截止。原确认期限有变化时先复核。</p>${rows}</div>`);
+    showModal('保证金退还规则',`<div class="modal-form tg-form"><p class="settings-note">按采购包核对中标、未中标和未参加或无效供应商的退还规则。已启用的规则按阶段实际完成日期起算。</p>${rows}<details id="tgRuleHistory"><summary>规则变更记录</summary><div role="status"></div></details></div>`);
+    const history = document.getElementById('tgRuleHistory');
+    history?.addEventListener('toggle', async () => {
+        if (!history.open || history.dataset.loaded) return;
+        const host = history.querySelector('[role="status"]');
+        history.dataset.loaded='1';
+        host.textContent='正在读取规则记录…';
+        try {
+            const result=await api('GET',`/api/projects/${p.id}/tender-guarantee?history=rules`);
+            const describe = rule => rule ? `${tgRuleSummary(p,rule)} · 提前${rule.remind_days}天提醒 · ${rule.enabled?'已启用':'未启用'}` : '无规则';
+            host.innerHTML=(result.history || []).map(entry => `<section><h4>${escHtml(entry.recorded_at)} · ${escHtml(entry.actor)}</h4><p>${escHtml(entry.reason)}</p><ul>${entry.changes.map(({before,after})=>{
+                const rule=after||before;
+                return `<li>${escHtml(tgLot(p,rule.lot_id))} · ${escHtml(tgLabel(rule.scope))}：${escHtml(describe(before))} → ${escHtml(describe(after))}</li>`;
+            }).join('')}</ul></section>`).join('') || '暂无规则变更记录。';
+        } catch (error) {delete history.dataset.loaded;host.textContent=error.message || '读取失败，重新展开可重试。';}
+    });
+}
+
+function guaranteeReviewNotice(project, forArchive=false) {
+    const items=(project?.tender_guarantee?.items || []).filter(item => item.status==='review' && Number(item.balance)>0);
+    const missing=items.filter(item => ['rule_missing','rule_disabled'].includes(item.issue_code));
+    if (forArchive && items.length) {
+        const total=items.reduce((sum,item)=>sum+Math.round(Number(item.balance)*100),0);
+        return `<div class="settings-note warning"><strong>归档前核对保证金</strong><p>${items.length} 笔保证金仍待处理，合计 ¥${(total/100).toFixed(2)}。</p>${stageKeyForModule('deposit_refund',project) ? '<button type="button" class="btn btn-sm btn-secondary" onclick="reopenStageModule(\'deposit_refund\')">查看保证金台账</button>' : ''}</div>`;
+    }
+    if (forArchive || !missing.length) return '';
+    const groups=[...new Set(missing.map(item=>`${tgLot(project,item.lot_id)} · ${tgLabel(item.scope)}`))];
+    return `<div class="settings-note warning"><strong>${missing.length} 笔已缴保证金等待退还规则</strong><p>${escHtml(groups.join('、'))}</p><button type="button" class="btn btn-sm btn-primary" onclick="showGuaranteeRules()">补全退还规则</button></div>`;
 }
 async function tgRemoveDisabledRule(id){
     const p=currentProject,l=await tgReady(p);if(!l)return;const row=(l.data.rules||[]).find(r=>r.id===id);
@@ -14189,14 +14280,14 @@ function renderGuaranteeSection(p) {
     const list=chosen==='all'?all:all.filter(x=>x.scope===chosen);
     const tabs=scopes.map(k=>`<button type="button" role="tab" aria-selected="${k===chosen}" class="tg-scope-tab ${k===chosen?'active':''}" onclick="tgSetGuaranteeScope('${k}')">${k==='all'?'全部':escHtml(tgLabel(k))}<span>${k==='all'?all.length:all.filter(x=>x.scope===k).length}</span></button>`).join('');
     const cards=list.map(x=>{
-        const status=x.status==='pending'?'待退还':x.issue_code==='rule_disabled'?'规则未启用':x.issue_code==='rule_missing'?'未设置规则':tgLabel(x.status);
+        const status=x.status_label || (x.status==='pending'?'待退还':x.issue_code==='rule_disabled'?'规则未启用':x.issue_code==='rule_missing'?'未设置规则':tgLabel(x.status));
         const date=x.deadline?`退还截止：${escHtml(x.deadline.replace('T',' '))}`:x.estimated_deadline?`预计退还截止：${escHtml(x.estimated_deadline.replace('T',' '))}`:'退还截止：尚未生成';
         return `<article class="tg-deadline-card"><div class="tg-heading"><strong>${escHtml(x.supplier_name)}</strong>${tgStatus(status,x.status)}</div><div class="tg-muted">${escHtml(tgLot(p,x.lot_id))} · ${escHtml(tgLabel(x.scope||'unconfirmed'))}</div><div class="tg-balance">待退余额 ¥${escHtml(x.balance)}</div><div>${date}</div>${x.deadline&&x.status!=='returned'?`<div class="tg-countdown" data-refund-deadline="${escHtml(x.deadline)}">${typeof refundCountdown==='function'?escHtml(refundCountdown(x.deadline)):''}</div>`:''}<p class="tg-muted">${escHtml(x.status_detail||x.basis||'')}</p>${x.review_at?`<div>复核日期：${escHtml(x.review_at)}</div>`:''}${x.needs_recheck?`<div class="settings-note warning">保留原截止日，调整待复核${x.proposed_deadline?`：${escHtml(x.proposed_deadline.replace('T',' '))}`:''}。</div>`:''}<div class="tg-actions">${tgNextActionHtml(x)}${x.status!=='returned'?`<button class="btn btn-sm btn-primary" onclick="showGuaranteeRefundForm(${Number(x.registration_id)})">登记退款</button>`:''}<button class="btn btn-sm btn-secondary" onclick="showGuaranteeSpecialForm(${Number(x.registration_id)})">特殊处理</button></div></article>`;
     }).join('');
     const groups=new Map();for(const r of l.data.rules||[]){const key=`${r.lot_id??'whole'}:${r.scope}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
     const primary=[...groups.values()].map(tgPrimaryRule),duplicates=(l.data.rules||[]).length-primary.length;
     const rules=primary.map(r=>`<button type="button" class="btn btn-sm btn-secondary" data-tg-rule="${escHtml(r.id)}" onclick="showGuaranteeRuleForm(this.dataset.tgRule)">${escHtml(tgLot(p,r.lot_id))} · ${escHtml(tgLabel(r.scope))} · ${r.enabled?'已启用':'未启用'}</button>`).join('');
-    return `<section class="tg-section" data-guarantee-section><div class="tg-heading"><div><h4>保证金退还</h4><p class="tg-muted">实际完成日期优先；未完成时按计划日期预估。</p></div><div class="tg-actions"><button class="btn btn-sm btn-secondary" onclick="showGuaranteeAmountForm()">保证金金额</button><button class="btn btn-sm btn-secondary" onclick="showGuaranteeRules()">设置退还规则</button></div></div><div class="tg-rule-list">${rules}${duplicates?`<button type="button" class="btn btn-sm btn-secondary" onclick="showGuaranteeRules()">查看${duplicates}条历史停用记录</button>`:''}${all.some(x=>x.needs_recheck)?'<button class="btn btn-sm btn-primary" onclick="showGuaranteeRecalculation()">复核期限调整</button>':''}</div><div class="tg-scope-tabs" role="tablist" aria-label="保证金供应商分类">${tabs}</div>${l.summary?.mail_failed?`<div class="settings-note warning">${Number(l.summary.mail_failed)} 条邮件投递失败。<button class="btn btn-xs btn-secondary" onclick="retryGuaranteeMail()">重新排队</button></div>`:''}<div class="tg-deadline-grid">${cards||'<div class="empty-state">此分类暂无已确认缴纳记录。</div>'}</div></section>`;
+    return `<section class="tg-section" data-guarantee-section><div class="tg-heading"><div><h4>保证金退还</h4><p class="tg-muted">实际完成日期优先；未完成时按计划日期预估。</p></div><div class="tg-actions"><button class="btn btn-sm btn-secondary" onclick="showGuaranteeAmountForm()">保证金金额</button><button class="btn btn-sm btn-secondary" onclick="showGuaranteeRules()">设置退还规则</button></div></div>${guaranteeReviewNotice(p)}<div class="tg-rule-list">${rules}${duplicates?`<button type="button" class="btn btn-sm btn-secondary" onclick="showGuaranteeRules()">查看${duplicates}条历史停用记录</button>`:''}${all.some(x=>x.needs_recheck)?'<button class="btn btn-sm btn-primary" onclick="showGuaranteeRecalculation()">复核期限调整</button>':''}</div><div class="tg-scope-tabs" role="tablist" aria-label="保证金供应商分类">${tabs}</div>${l.summary?.mail_failed?`<div class="settings-note warning">${Number(l.summary.mail_failed)} 条邮件投递失败。<button class="btn btn-xs btn-secondary" onclick="retryGuaranteeMail()">重新排队</button></div>`:''}<div class="tg-deadline-grid">${cards||'<div class="empty-state">此分类暂无已确认缴纳记录。</div>'}</div></section>`;
 }
 
 function tgInput(id,label,value='',type='text',attrs='') { const money=type==='number'&&/金额|保证金/.test(label);return `<div class="form-group"><label for="${id}">${label}</label><input id="${id}" type="${money?'text':type}" ${money?'inputmode="decimal"':''} value="${escHtml(value)}" ${attrs}></div>`; }
@@ -14229,7 +14320,7 @@ async function tgSave(p,l,data,reason,flags={}) {
 }
 function tgSupplierContext(p,l,regId){
     const stored=(l.data.records||[]).find(x=>String(x.registration_id)===String(regId));
-    const r=(p.registrations||[]).find(x=>String(x.id)===String(regId))||(stored?{id:regId,company_name:stored.supplier_name_snapshot||'历史供应商',lot_id:stored.lot_id_snapshot}:null);
+    const r=(l.roster || p.registrations || []).find(x=>String(x.id)===String(regId))||(stored?{id:regId,company_name:stored.supplier_name_snapshot||'历史供应商',lot_id:stored.lot_id_snapshot}:null);
     if(!r){toast('报名记录已变化，请重新打开阶段','warning');return null;}
     const row={registration_id:Number(r.id),participation:'pending',validity:'pending',reason:'',deposit_status:'unknown',deposit_amount:'0',refunded_amount:'0',handling:'rule',handling_reason:'',review_at:'',manual_start_at:'',manual_deadline:'',manual_basis:'',...stored};
     return {r,row};
@@ -14312,7 +14403,7 @@ async function showGuaranteeRefundForm(regId){
 }
 async function showGuaranteeSpecialForm(regId){
     const p=currentProject,l=await tgReady(p);if(!l)return;const context=tgSupplierContext(p,l,regId);if(!context)return;const {r,row}=context;
-    showModal('保证金特殊处理',`<div class="modal-form tg-form">${tgSupplierHeading(p,r)}<p class="tg-muted">仅在暂缓、单独改期或更正误录时使用。普通退款不用填写这里。</p>${tgSelect('tgHandling','处理方式',['rule','review','hold'],row.handling)}<details ${row.handling==='hold'?'open':''}><summary>暂缓说明与复核日期</summary>${tgInput('tgHandlingReason','暂缓原因',row.handling_reason)}${tgInput('tgReviewAt','复核日期',row.review_at,'date')}</details><details ${row.manual_deadline?'open':''}><summary>手动调整退还期限</summary>${tgInput('tgManualStart','实际起算日',row.manual_start_at,'date')}${tgInput('tgManualDeadline','退还截止',row.manual_deadline,'datetime-local')}${tgInput('tgManualBasis','调整依据',row.manual_basis,'text','placeholder="例如：按采购人书面通知调整，通知日期……"')}</details><details><summary>更正误录缴款</summary><p class="tg-muted">正常退款不要减少实缴金额。更正会保留原记录。</p><label class="inline-check"><input type="checkbox" id="tgCashCorrection"> 已核对财务凭据，确认更正误录</label>${tgSelect('tgDepositStatus','更正后的缴纳情况',['unknown','unpaid','paid'],row.deposit_status)}${tgInput('tgDepositAmount','更正后的实缴金额',row.deposit_amount,'number','min="0" step="0.01"')}${tgInput('tgRefundedAmount','更正后的累计已退金额',row.refunded_amount,'number','min="0" step="0.01"')}${tgInput('tgCashBasis','更正依据','','text','placeholder="例如：原登记金额误录，已核对到账回单"')}</details><p class="tg-muted">本次暂缓、改期或更正的依据将写入操作记录；其他调整请在下方补充说明。</p>${tgAuditForm(l,{optional:true})}</div>`,async()=>{
+    showModal('保证金特殊处理',`<div class="modal-form tg-form">${tgSupplierHeading(p,r)}<p class="tg-muted">仅在暂缓、单独改期或更正误录时使用。普通退款不用填写这里。</p>${tgSelect('tgHandling','处理方式',['rule','review','hold'],row.handling)}<details ${row.handling==='hold'?'open':''}><summary>暂缓说明与复核日期</summary>${tgInput('tgHandlingReason','暂缓原因',row.handling_reason)}${tgInput('tgReviewAt','复核提醒日期（填写后生成日历事项）',row.review_at,'date')}</details><details ${row.manual_deadline?'open':''}><summary>手动调整退还期限</summary>${tgInput('tgManualStart','实际起算日',row.manual_start_at,'date')}${tgInput('tgManualDeadline','退还截止',row.manual_deadline,'datetime-local')}${tgInput('tgManualBasis','调整依据',row.manual_basis,'text','placeholder="例如：按采购人书面通知调整，通知日期……"')}</details><details><summary>更正误录缴款</summary><p class="tg-muted">正常退款不要减少实缴金额。更正会保留原记录。</p><label class="inline-check"><input type="checkbox" id="tgCashCorrection"> 已核对财务凭据，确认更正误录</label>${tgSelect('tgDepositStatus','更正后的缴纳情况',['unknown','unpaid','paid'],row.deposit_status)}${tgInput('tgDepositAmount','更正后的实缴金额',row.deposit_amount,'number','min="0" step="0.01"')}${tgInput('tgRefundedAmount','更正后的累计已退金额',row.refunded_amount,'number','min="0" step="0.01"')}${tgInput('tgCashBasis','更正依据','','text','placeholder="例如：原登记金额误录，已核对到账回单"')}</details><p class="tg-muted">本次暂缓、改期或更正的依据将写入操作记录；其他调整请在下方补充说明。</p>${tgAuditForm(l,{optional:true})}</div>`,async()=>{
         const correction=document.getElementById('tgCashCorrection').checked;
         const x={...row,handling:tgValue('tgHandling'),handling_reason:tgValue('tgHandlingReason'),review_at:tgValue('tgReviewAt'),manual_start_at:tgValue('tgManualStart'),manual_deadline:tgValue('tgManualDeadline'),manual_basis:tgValue('tgManualBasis')};
         if(correction)Object.assign(x,{deposit_status:tgValue('tgDepositStatus'),deposit_amount:tgValue('tgDepositAmount'),refunded_amount:tgValue('tgRefundedAmount'),cash_correction_basis:tgValue('tgCashBasis')});
@@ -14331,7 +14422,7 @@ async function showGuaranteeSpecialForm(regId){
 async function confirmTenderRoster() {
     const p=currentProject,l=await tgReady(p);if(!l)return;
     showModal('确认实际参与名单',`<div class="modal-form"><div class="settings-note warning">请逐一核对当前采购包、实际参与、文件接收及有效性。确认不会自动将待确认记录变为有效投标。</div></div>`,async()=>{
-        const data=JSON.parse(JSON.stringify(l.data));delete data.stale;data.confirmed=true;
+        const data=JSON.parse(JSON.stringify(l.data));delete data.stale;
         return tgSave(p,l,data,'确认已核对参与名单',{confirm_roster:true});
     });
 }
@@ -14440,7 +14531,7 @@ function hcShowPreview(result){
     const errors=Array.isArray(result.errors)?result.errors:result.errors?[result.errors]:[];
     const ready=Boolean(result.token)&&!errors.length&&['ready','unchanged','no_change',undefined].includes(result.status)&&result.impacts?.status!=='unavailable';
     if(result.impacts?.error)errors.push({message:result.impacts.error});
-    document.getElementById('hcPreview').innerHTML=`<section class="deadline-card"><h3>更新预览</h3>${errors.length?`<ul class="deadline-feedback" role="alert">${errors.map(e=>`<li>${escHtml(typeof e==='string'?e:[e.sheet,e.row?`第${e.row}行`:'',e.field,e.message,e.hint].filter(Boolean).join(' · '))}</li>`).join('')}</ul>`:''}<p>${escHtml(result.message||hcText(result.summary)||'请核对日期变动及业务影响。')}</p><details><summary>查看新增、移除和变更日期</summary><pre class="deadline-diff">${escHtml(hcText(result.diff||{}))}</pre></details><div id="hcImpacts"></div>${ready?'<label class="inline-check"><input id="hcComplete" type="checkbox">我已核对所选年度的完整安排，确认替换该年度安排</label><div class="deadline-actions"><button id="hcCommit" class="btn btn-primary">确认更新</button><button id="hcCancelPreview" class="btn btn-secondary">取消预览</button></div>':'<p class="deadline-muted">请修正文件后重新上传；当前有效安排未改变。</p>'}</section>`;
+    document.getElementById('hcPreview').innerHTML=`<section class="deadline-card"><h3>更新预览</h3>${errors.length?`<ul class="deadline-feedback" role="alert">${errors.map(e=>`<li>${escHtml(typeof e==='string'?e:[e.sheet,e.row?`第${e.row}行`:'',e.field,e.message,e.hint].filter(Boolean).join(' · '))}</li>`).join('')}</ul>`:''}<p>${escHtml(result.message||hcText(result.summary)||'请核对日期变动及业务影响。')}</p><details><summary>查看新增、移除和变更日期</summary><div class="holiday-diff">${renderHolidayDiff(result.diff||{})}</div></details><div id="hcImpacts"></div>${ready?'<label class="inline-check"><input id="hcComplete" type="checkbox">我已核对所选年度的完整安排，确认替换该年度安排</label><div class="deadline-actions"><button id="hcCommit" class="btn btn-primary">确认更新</button><button id="hcCancelPreview" class="btn btn-secondary">取消预览</button></div>':'<p class="deadline-muted">请修正文件后重新上传；当前有效安排未改变。</p>'}</section>`;
     hcRenderImpacts(result);hcBind('hcCommit',hcCommitImport);hcBind('hcCancelPreview',()=>{if(state.busy)return;state.preview=null;document.getElementById('hcPreview').innerHTML='';});
 }
 function hcRenderImpacts(result){
@@ -14498,6 +14589,22 @@ function refundCountdown(value,now=new Date()) {
     return `剩余 ${Math.floor(minutes/1440)} 天 ${Math.floor(minutes%1440/60)} 小时 ${minutes%60} 分`;
 }
 setInterval(()=>{document.querySelectorAll('[data-refund-deadline]').forEach(el=>{el.textContent=refundCountdown(el.dataset.refundDeadline);});},60000);
+function renderHolidayDiff(diff = {}) {
+    function entryTitle(entry) {
+        if (!entry) return '';
+        return [entry.name, entry.festival_name, {holiday:'放假',workday:'补班',festival:'节日当天'}[entry.kind]]
+            .filter(Boolean).join(' · ');
+    }
+    const groups = [['added','新增'],['removed','移除'],['changed','变更']].map(([key, label]) => {
+        const rows = Array.isArray(diff[key]) ? diff[key] : [];
+        if (!rows.length) return '';
+        return `<section><h4>${label}（${rows.length}）</h4><ul>${rows.map(row =>
+            `<li><time>${escHtml(row.date)}</time><span>${escHtml(key === 'changed'
+                ? `${entryTitle(row.before)} → ${entryTitle(row.after)}` : entryTitle(row))}</span></li>`
+        ).join('')}</ul></section>`;
+    }).join('');
+    return groups || '<p>日期安排无变化</p>';
+}
 // ── 表单标签与持久错误反馈 ──
 // Called by renderers after inserting their content; no document-wide observer.
 (function () {
@@ -14648,7 +14755,7 @@ function bdRenderWorkspace(state){
     const settings=state.data.settings||{},item=state.itemId!==null?state.items.find(x=>String(x.id)===String(state.itemId)):null;
     bdPanel('业务期限助手',state,`<div class="deadline-toolbar"><p class="deadline-muted">期限届满与业务办结分别记录。实际发生时间以对应业务记录为准。</p><button id="bdSettings" class="btn btn-secondary">期限适用规则</button></div>${!settings.enabled?'<section class="deadline-card"><h3>尚未启用期限助手</h3><p>请先明确本项目适用制度并启用，再选择规则与实际发生时间。</p></section>':''}${state.itemId!==null&&!item?'<p class="deadline-feedback" role="alert">该事项已不存在、已移出当前项目或暂时无法读取。请返回事项列表核对。</p><button id="bdMissingBack" class="btn btn-secondary">返回事项列表</button>':''}<div id="bdItemDetail"></div><div id="bdList"></div>${settings.enabled?'<div id="bdForm"></div>':''}<button id="bdClose" class="btn btn-secondary">关闭</button>`);
     bdBind('bdSettings',()=>showDeadlineProjectSettings(state.pid));bdBind('bdMissingBack',()=>showBusinessDeadlines(state.pid,state.stageKey));bdBind('bdClose',closeSlide);
-    if(item)bdRenderDetail(item);else if(state.itemId===null)bdRenderList();if(settings.enabled)bdRenderForm();
+    if(item)bdRenderDetail(item);else if(state.itemId===null)bdRenderList();if(settings.enabled && !item)bdRenderForm();
 }
 function bdStatus(item){return item.state==='completed'?'已办结':item.state==='cancelled'?'已取消':item.needs_review?'需复核':item.state==='confirmed'?'已确认':'待确认';}
 function bdRenderList(){
@@ -14659,8 +14766,8 @@ function bdRenderList(){
 }
 async function bdLoadListPage(page){const state=bdState;if(!bdLive(state)||state.busy)return;if(state.data.total===undefined){state.page=page;bdRenderList();return;}state.busy=true;try{const data=await api('GET',`/api/projects/${state.pid}/deadlines?page=${page}${state.stageKey?'&stage_key='+encodeURIComponent(state.stageKey):''}`);if(!bdLive(state))return;state.data=data;state.items=bdArray(data.items);state.page=Number(data.page)||page;bdRenderList();}catch(e){if(bdLive(state))bdFeedback(e.message);}finally{state.busy=false;}}
 function bdRenderDetail(item){
-    const state=bdState;state.activeItem=item;const active=!['completed','cancelled'].includes(item.state);
-    document.getElementById('bdItemDetail').innerHTML=`<section class="deadline-card"><div class="deadline-toolbar"><h3>${escHtml(item.title||'业务期限')}</h3><span class="deadline-badge">${bdStatus(item)}</span></div><dl><dt>实际起算</dt><dd>${escHtml(bdDate(item.start_at))}</dd><dt>已确认期限</dt><dd>${escHtml(bdDate(item.confirmed_deadline))}</dd><dt>新建议</dt><dd>${escHtml(bdDate(item.proposed_deadline))}</dd></dl>${item.needs_review?'<p class="deadline-feedback">日历或业务事实变化，需复核。复核前继续以原确认期限提醒。</p>':''}${bdRenderCalculation(item.calculation,item.rule)}${active?`<div class="form-group"><label for="bdReason">复核或取消原因</label><textarea id="bdReason" rows="2" maxlength="1000"></textarea></div><div class="deadline-actions">${item.needs_review?'<button id="bdAccept" class="btn btn-primary">采用新建议</button><button id="bdKeep" class="btn btn-secondary">保留原期限并说明</button><button id="bdPending" class="btn btn-secondary">尚需核实</button>':''}<button id="bdEdit" class="btn btn-secondary">编辑实际事件并预览</button><button id="bdComplete" class="btn btn-secondary">登记已办结</button><button id="bdCancel" class="btn btn-secondary">取消事项</button></div>`:''}<button id="bdDetailBack" class="btn btn-secondary">返回事项列表</button></section>`;
+    const state=bdState;state.activeItem=item;const formHost=document.getElementById('bdForm');if(formHost)formHost.replaceChildren();const active=!['completed','cancelled'].includes(item.state);
+    document.getElementById('bdItemDetail').innerHTML=`<section class="deadline-card"><div class="deadline-toolbar"><h3>${escHtml(item.title||'业务期限')}</h3><span class="deadline-badge">${bdStatus(item)}</span></div><dl><dt>实际起算</dt><dd>${escHtml(bdDate(item.start_at))}</dd><dt>已确认期限</dt><dd>${escHtml(bdDate(item.confirmed_deadline))}</dd><dt>新建议</dt><dd>${escHtml(bdDate(item.proposed_deadline))}</dd></dl>${item.needs_review?`<p class="deadline-feedback">${escHtml(item.review_reason || '日历或业务事实发生变化，请核对新建议。')} 复核前沿用原确认期限。</p>`:''}${bdRenderCalculation(item.calculation,item.rule)}${active?`<div class="form-group"><label for="bdReason">复核或取消原因</label><textarea id="bdReason" rows="2" maxlength="1000"></textarea></div><div class="deadline-actions">${item.needs_review?'<button id="bdAccept" class="btn btn-primary">采用新建议</button><details class="deadline-more"><summary>其他复核处理</summary><button id="bdKeep" class="btn btn-secondary">保留原期限并说明</button><button id="bdPending" class="btn btn-secondary">尚需核实</button></details>':''}<button id="bdEdit" class="btn btn-secondary">编辑实际事件并预览</button><details class="deadline-more"><summary>结束事项</summary><button id="bdComplete" class="btn btn-secondary">登记已办结</button><button id="bdCancel" class="btn btn-secondary">取消事项</button></details></div>`:''}<button id="bdDetailBack" class="btn btn-secondary">返回事项列表</button></section>`;
     bdBind('bdAccept',()=>bdReviewDeadline('accept'));bdBind('bdKeep',()=>bdReviewDeadline('keep'));bdBind('bdPending',()=>bdReviewDeadline('pending'));bdBind('bdComplete',()=>bdChangeStatus('completed'));bdBind('bdCancel',()=>bdChangeStatus('cancelled'));
     bdBind('bdEdit',()=>bdRenderForm(item));bdBind('bdDetailBack',()=>{showBusinessDeadlines(state.pid,state.stageKey);});
 }
@@ -14790,10 +14897,11 @@ async function toggleProcurementMethod(id){if(!currentIsAdmin)return false;const
 async function deleteProcurementMethod(id){const m=procurementCatalog().methods.find(m=>m.id===id);if(!currentIsAdmin||m.reference_count)return false;if(!await confirmDialog('删除采购方式',`删除“${m.name}”？已有项目引用的方式只能停用。`,'删除','btn-danger'))return false;return procurementMutation(()=>api('DELETE','/api/procurement-methods/'+id,{revision:m.revision}),{deletedId:id});}
 function showProcurementMethodForm(id=null,{view='settings',stageId=null}={}){
     const existing=procurementCatalog().methods.find(m=>m.id===id);
+    if (!existing && !currentIsAdmin) return false;
     const m=existing||{name:'',enabled:true,quantity_rule:{mode:'unfixed',minimum:null},notes:'',exceptions:[],template_mode:'common',stages:[]};
     const form=procurementForm={id,saving:false,closed:false,revision:existing?m.revision:procurementCatalog().revision,exceptions:JSON.parse(JSON.stringify(m.exceptions||[])),stageState:createStageEditorState(m.template_mode==='independent'?m.stages:procurementCatalog().common_stages),baseline:null,view};
     const html=`<div class="procurement-form" id="pmForm"><div id="pmFormError" class="form-error" role="alert" tabindex="-1" hidden></div><div id="pmSaveStatus" class="settings-note" role="status" hidden></div><div class="procurement-form-tabs" role="group" aria-label="采购方式编辑内容"><button type="button" class="btn btn-secondary" data-pm-view="settings" aria-controls="pmSettingsPanel" onclick="switchProcurementFormView('settings')">基本设置</button><button type="button" class="btn btn-secondary" data-pm-view="flow" aria-controls="pmFlowPanel" onclick="switchProcurementFormView('flow')">流程阶段</button></div><span id="pmDraftStatus" class="procurement-draft-status" role="status"></span><aside id="pmIdentityConflict" class="procurement-identity-conflict" role="status" hidden></aside><section id="pmSettingsPanel" class="procurement-settings-panel" aria-label="采购方式基本设置"><div class="form-group"><label for="pmName">采购方式名称 *</label><input id="pmName" maxlength="60" value="${escHtml(m.name)}"></div><div class="form-group"><label for="pmQuantityMode">默认供应商数量规则</label><select id="pmQuantityMode" onchange="syncProcurementForm()"><option value="unfixed" ${m.quantity_rule.mode==='unfixed'?'selected':''}>不固定最低数量</option><option value="fixed" ${m.quantity_rule.mode==='fixed'?'selected':''}>配置最低数量</option></select></div><div class="form-group" id="pmMinimumGroup"><label for="pmMinimum">配置最低数量（家）</label><input type="text" inputmode="numeric" id="pmMinimum" value="${m.quantity_rule.minimum??''}"><small>仅作业务预警；不直接判定法定最低数量或自动流标。</small></div><details><summary>例外情形及说明</summary><div id="pmExceptions"></div>${currentIsAdmin?'<button type="button" class="btn btn-secondary btn-sm" onclick="addProcurementException()">新增例外</button>':''}</details><div class="procurement-flow-summary"><strong>新项目默认流程</strong><p id="pmBasicFlowSummary"></p><button type="button" class="btn btn-secondary btn-sm" onclick="switchProcurementFormView('flow')">${currentIsAdmin?'编辑流程':'查看流程'}</button></div><div class="form-group"><label for="pmNotes">备注</label><textarea id="pmNotes" maxlength="2000">${escHtml(m.notes)}</textarea></div><label class="procurement-check"><input type="checkbox" id="pmEnabled" ${m.enabled?'checked':''}>启用此采购方式</label></section><section id="pmFlowPanel" aria-label="新项目默认流程"><div class="procurement-flow-head"><div><h3 id="pmFlowHeading">${escHtml(m.name||'新采购方式')} · 默认流程</h3><p id="pmFlowContext" class="procurement-flow-context"></p><p class="settings-note">保存只影响后续新建项目。选择阶段后，可直接修改名称、图标和业务模块。</p></div><label class="procurement-template-choice" for="pmTemplateMode">流程来源<select id="pmTemplateMode" onchange="syncProcurementForm()"><option value="common" ${m.template_mode==='common'?'selected':''}>使用通用默认流程</option><option value="independent" ${m.template_mode==='independent'?'selected':''}>使用独立流程</option></select></label></div><p id="pmFlowRelation" class="settings-note"></p><div id="pmCommonFlow" class="procurement-common-flow"></div><div id="pmStages"></div></section></div>`;
-    showModal(existing?'编辑采购方式':'新增采购方式',html,currentIsAdmin?saveProcurementMethodForm:null,{wide:view==='flow',saveLabel:view==='flow'?'保存流程':'保存采购方式',beforeClose:()=>confirmProcurementFormClose(form)});
+    showModal(existing?(currentIsAdmin?'编辑采购方式':'查看采购方式'):'新增采购方式',html,currentIsAdmin?saveProcurementMethodForm:null,{wide:view==='flow',saveLabel:view==='flow'?'保存流程':'保存采购方式',beforeClose:()=>confirmProcurementFormClose(form)});
     form.root=document.getElementById('pmForm');
     form.root.addEventListener('input',()=>{globalThis.PMForms?.clearErrors?.(form.root);form.root.querySelectorAll('[aria-invalid]').forEach(e=>e.removeAttribute('aria-invalid'));syncProcurementFormIdentity();});form.root.addEventListener('change',e=>{if(e.target.matches('[data-exception-field=mode]'))syncProcurementExceptionMode(e.target);syncProcurementFormIdentity();});
     if(!currentIsAdmin)document.querySelectorAll('#pmForm input,#pmForm select,#pmForm textarea,#pmForm details button').forEach(el=>el.disabled=true);
@@ -14808,7 +14916,7 @@ function switchProcurementFormView(view){
     document.getElementById('pmSettingsPanel').hidden=flow;document.getElementById('pmFlowPanel').hidden=!flow;
     document.querySelectorAll('[data-pm-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pmView===procurementForm.view)));
     document.getElementById('modal')?.classList.toggle('modal-wide',flow);document.getElementById('modal')?.classList.toggle('procurement-flow-modal',flow);
-    const title=document.getElementById('modalTitle');if(title)title.textContent=flow?((currentIsAdmin?'编辑流程 · ':'查看流程 · ')+(document.getElementById('pmName').value.trim()||'新采购方式')):procurementForm.id?'编辑采购方式':'新增采购方式';
+    const title=document.getElementById('modalTitle');if(title)title.textContent=flow?((currentIsAdmin?'编辑流程 · ':'查看流程 · ')+(document.getElementById('pmName').value.trim()||'新采购方式')):procurementForm.id?(currentIsAdmin?'编辑采购方式':'查看采购方式'):'新增采购方式';
     const save=document.getElementById('modalSaveBtn');if(save&&!save.disabled)save.textContent=flow?'保存流程':'保存采购方式';
     syncProcurementFormIdentity();document.getElementById('modalBody').scrollTop=0;
     const summary=document.getElementById('pmBasicFlowSummary');if(summary)summary.textContent=(document.getElementById('pmTemplateMode').value==='common'?'通用默认流程':'独立流程')+' · '+(document.getElementById('pmTemplateMode').value==='common'?procurementCatalog().common_stages:procurementForm.stageState.rows).length+' 个阶段';
@@ -15035,7 +15143,14 @@ async function confirmFlowFormClose(form,owner){
 async function showProjectWorkflowEditor(projectId){
     showModal('调整本项目流程','<p role="status">正在读取项目流程…</p>');const loading=document.getElementById('modalBody').firstElementChild;
     try{
-        const p=await api('GET',`/api/projects/${projectId}`);if(document.getElementById('modalBody').firstElementChild!==loading)return false;
+        const [p, catalog] = await Promise.all([
+            api('GET', `/api/projects/${projectId}`),
+            systemSettings?.stage_module_catalog?.length ? systemSettings.stage_module_catalog
+                : api('GET', '/api/procurement-methods').then(data => data.stage_module_catalog),
+        ]);
+        if(document.getElementById('modalBody').firstElementChild!==loading)return false;
+        if (!Array.isArray(catalog) || !catalog.length) throw new Error('业务模块目录未能载入，请重新打开项目流程。');
+        systemSettings = {...systemSettings, stage_module_catalog: catalog};
         const form=projectFlowForm={id:p.id,state:createStageEditorState((p.stages||[]).filter(s=>!s.template_removed).map(s=>({id:s.key||s.id,name:s.name,icon:s.icon||'📌',modules:s.modules||legacyClientStageModules(s.key)}))),preview:null,saving:false,closed:false};
         showModal('调整本项目流程',`<p class="settings-note">仅调整本项目。已完成阶段和有业务依赖的阶段受保护；请先预览影响，再确认保存。</p><div id="flowError" class="form-error" role="alert" hidden></div><div id="projectFlowStages">${renderStageEditor(form.state)}</div><section id="flowPreview" aria-live="polite"></section><div class="settings-actions"><button class="btn btn-secondary" onclick="previewProjectWorkflow(this)">预览调整</button><button id="flowCommit" class="btn btn-primary" onclick="commitProjectWorkflow(this)" disabled>确认保存</button></div>`,null,{wide:true,beforeClose:()=>confirmFlowFormClose(form,'project')});
         form.host=document.getElementById('projectFlowStages');return true;
@@ -15862,7 +15977,7 @@ function renderElectronicRegistration(p){
             <option value="true" ${selected==='true'?'selected':''}>有效（达到最低参与要求）</option>
             <option value="false" ${selected==='false'?'selected':''}>无效（未达到最低参与要求）</option></select></div>`;
     }).join('');
-    return `<section class="biz-sec electronic-tender-section" data-electronic-registration="${Number(p.id)}"><div class="biz-bar"><span>报名有效性</span></div><div class="biz-body"><p data-electronic-cutoff>报名截止（北京时间）：${escHtml(electronicCutoffLabel(e))}</p><p data-electronic-availability>${ready?'请按平台结果确认是否达到最低供应商参与要求。':'报名截止后核对平台结果。'}</p>${rows}<div data-electronic-error role="alert" hidden></div><button type="button" class="btn btn-primary" data-electronic-count-save data-account-permission="edit_projects" ${ready?'':'hidden'} onclick="saveElectronicRegistration()">确认结果并完成报名阶段</button></div></section>`;
+    return `<section class="biz-sec electronic-tender-section" data-electronic-registration="${Number(p.id)}"><div class="biz-bar"><span>报名有效性</span></div><div class="biz-body"><p data-electronic-cutoff>报名截止（北京时间）：${escHtml(electronicCutoffLabel(e))}</p><p data-electronic-availability>${ready?'请按平台结果确认是否达到最低供应商参与要求。':'报名截止后核对平台结果。'}</p>${rows}<div data-electronic-error role="alert" hidden></div><button type="button" class="btn btn-primary" data-electronic-count-save data-account-permission="edit_projects" ${ready?'':'hidden disabled'} onclick="saveElectronicRegistration()">确认结果并完成报名阶段</button></div></section>`;
 }
 function renderElectronicOpening(p){
     const e=p.electronic_tender||{},quotes=e.quotes||{},draft=electronicDrafts.get(`${p.id}:opening`);
@@ -15882,14 +15997,21 @@ function initElectronicCutoff({rebind=true}={}){
     if(rebind)initElectronicDrafts();
     clearTimeout(electronicCutoffTimer);const p=currentProject,host=document.querySelector('[data-electronic-registration]');if(!p||!host)return;
     const e=p.electronic_tender||{},ready=electronicDeadlinePassed(e);
-    host.querySelectorAll('[data-electronic-count]').forEach(el=>el.disabled=!ready);
-    const button=host.querySelector('[data-electronic-count-save]');if(button)button.hidden=!ready;
+    const mayEdit = typeof hasAccountPermission !== 'function' || hasAccountPermission('edit_projects');
+    const locked = !ready || !mayEdit || saveElectronicRegistration.pending;
+    host.querySelectorAll('[data-electronic-count]').forEach(el=>el.disabled=!!locked || !!el.dataset.accessDisabled);
+    const button=host.querySelector('[data-electronic-count-save]');
+    if(button){button.hidden=!ready;button.disabled=!!locked || !!button.dataset.accessDisabled;}
     const message=host.querySelector('[data-electronic-availability]');if(message&&ready)message.textContent='报名已截止，请核对后确认有效性。';
     if(!ready&&e.cutoff)electronicCutoffTimer=setTimeout(()=>{if(currentProject?.id===p.id&&host.isConnected)initElectronicCutoff({rebind:false});},Math.min(60000,Math.max(100,Date.parse(e.cutoff)-Date.now()+50)));
 }
 async function saveElectronicRegistration(){
     if(saveElectronicRegistration.pending)return false;
     const p=currentProject,host=document.querySelector('[data-electronic-registration]');if(!p||!host||String(p.id)!==host.dataset.electronicRegistration)return false;
+    if (!electronicDeadlinePassed(p.electronic_tender)) {
+        electronicError('请在报名截止后核对各采购包的结果。');
+        return false;
+    }
     const results=[];
     for(const field of host.querySelectorAll('[data-electronic-count]')){
         if(!['true','false'].includes(field.value)){electronicError('请先核对各采购包的报名有效性。');return false;}
@@ -15903,7 +16025,7 @@ async function saveElectronicRegistration(){
     try{
         const result=await api('PUT',`/api/projects/${p.id}/electronic-tender/registration`,{revision:e.revision,record_version:e.record_version,results,confirm_shortage:shortages.length>0});
         p.electronic_tender=result;electronicDrafts.delete(`${p.id}:registration`);fields.forEach(el=>el.dataset.savedValue=el.value.trim());host.electronicState=result;if(currentProject?.id===p.id&&host.isConnected){closeSlide();await refreshProject();toast(shortages.length?'已登记报名有效性并标记流标':'报名有效性已登记，开标阶段再登记供应商与报价','success');}return true;
-    }catch(error){if(currentProject?.id===p.id&&host.isConnected)electronicError(error.message,error,'registration');return false;}finally{saveElectronicRegistration.pending=false;fields.forEach(el=>el.disabled=!electronicDeadlinePassed(e));}
+    }catch(error){if(currentProject?.id===p.id&&host.isConnected)electronicError(error.message,error,'registration');return false;}finally{saveElectronicRegistration.pending=false;if(host.isConnected)initElectronicCutoff({rebind:false});}
 }
 async function saveElectronicQuotes({silent=false}={}){
     const p=currentProject,host=document.querySelector('[data-electronic-opening]');if(!p||!host||String(p.id)!==host.dataset.electronicOpening)return true;
@@ -16084,8 +16206,8 @@ function renderRecycleBinResultsHtml() {
                 ${parentWarn}
               </div>
               <div class="rb-item-actions">
-                ${item.can_restore ? `<button type="button" class="btn btn-sm btn-secondary" ${busy || item.parent_project_deleted ? 'disabled' : ''} onclick="restoreRecycleBinItem(${item.id})">${busy ? '处理中…' : '恢复'}</button>` : ''}
-                ${item.can_purge ? `<button type="button" class="btn btn-sm btn-danger btn-quiet-danger" ${busy ? 'disabled' : ''} onclick="purgeRecycleBinItem(${item.id})">彻底删除</button>` : ''}
+                ${item.can_restore ? `<button type="button" class="btn btn-sm btn-primary" ${busy || item.parent_project_deleted ? 'disabled' : ''} onclick="restoreRecycleBinItem(${item.id})">${busy ? '处理中…' : '恢复'}</button>` : ''}
+                ${item.can_purge ? `<details class="rb-more"><summary>更多操作</summary><button type="button" class="btn btn-sm btn-secondary" ${busy ? 'disabled' : ''} onclick="purgeRecycleBinItem(${item.id})">彻底删除</button></details>` : ''}
               </div>
             </article>`;
         }).join('')}
@@ -16493,7 +16615,7 @@ function ensureNotificationShell() {
         btn.setAttribute('aria-expanded', 'false');
         btn.setAttribute('aria-controls', 'notificationDrawer');
         btn.title = '消息通知中心';
-        btn.innerHTML = `<svg class="notif-bell-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span id="notifBellBadge" class="notif-bell-badge" hidden>0</span>`;
+        btn.innerHTML = `<svg class="workspace-icon notif-bell-icon" data-name="notifications" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16c2-2 2-4 2-6a6 6 0 0 1 12 0c0 2 0 4 2 6l.5 1H3.5Z" fill="#CEE0EE" stroke="#305C82"/><path d="M10 20c1 2 3 2 4 0" fill="none" stroke="#305C82"/></svg><span id="notifBellBadge" class="notif-bell-badge" hidden>0</span>`;
         btn.addEventListener('click', () => toggleNotificationDrawer(btn));
         userBtn.parentNode.insertBefore(btn, userBtn);
         syncNotificationBellOffset();
@@ -16669,6 +16791,7 @@ function openNotificationDrawer(trigger) {
     if (backdrop) backdrop.hidden = false;
     if (drawer) {
         drawer.hidden = false;
+        drawer.classList.add('open');
         mountNotificationDrawer();
         if (typeof activateDialogFocus === 'function') {
             activateDialogFocus(drawer, () => closeNotificationDrawer());
@@ -16698,7 +16821,10 @@ function closeNotificationDrawer({restoreFocus = true} = {}) {
         notificationCenterState.docKeyHandler = null;
     }
     if (backdrop) backdrop.hidden = true;
-    if (drawer) drawer.hidden = true;
+    if (drawer) {
+        drawer.hidden = true;
+        drawer.classList.remove('open');
+    }
     updateNotificationBellBadge();
     if (drawer && typeof releaseDialogFocus === 'function') {
         releaseDialogFocus(drawer, {restoreFocus});
@@ -16893,6 +17019,9 @@ async function openNotificationTarget(nid) {
         await selectProject(pid);
         let tab = String(target.tab || 'board');
         let stageKey = String(target.stage_key || '');
+        if (!stageKey && target.module === 'deposit_refund' && typeof stageKeyForModule === 'function') {
+            stageKey = stageKeyForModule('deposit_refund', currentProject) || '';
+        }
         // Legacy fallback: map nonexistent 'registrations' tab to the board + registration stage slide
         if (tab === 'registrations') {
             tab = 'board';
@@ -17815,6 +17944,48 @@ async function showSpecialResultForm(lotId) {
         await load();
     } catch(error) {if(isCurrent()) root.textContent=`读取失败：${error.message}。请关闭后重新打开。`;}
 }
+// ── 侧栏项目状态筛选
+(() => {
+  function compactFilters(group) {
+    if (!group || group.querySelector('.extra-states')) return;
+    const lessUsed = Array.from(group.querySelectorAll('button[data-filter]')).filter(button =>
+      ['done', 'liubiao', 'feibiao', 'terminated'].includes(button.dataset.filter));
+    if (!lessUsed.length) return;
+    const extra = document.createElement('details');
+    extra.className = 'extra-states';
+    const label = document.createElement('summary');
+    const choices = document.createElement('div');
+    choices.className = 'extra-state-options';
+    extra.append(label, choices);
+    choices.append(...lessUsed);
+    group.append(extra);
+    function sync() {
+      const selected = choices.querySelector('button.active');
+      label.textContent = selected ? selected.textContent.trim() : '更多';
+      label.setAttribute('aria-label', selected ? '更多状态，当前为' + selected.textContent.trim() : '更多项目状态');
+      label.classList.toggle('chosen', Boolean(selected));
+      group.querySelectorAll('button[data-filter]').forEach(button =>
+        button.setAttribute('aria-pressed', String(button.classList.contains('active'))));
+    }
+    group.addEventListener('click', event => {
+      const button = event.target.closest('button[data-filter]');
+      if (!button) return;
+      sync();
+      if (extra.open) {
+        extra.open = false;
+        if (choices.contains(button)) label.focus();
+      }
+    });
+    group.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && extra.open) { extra.open = false; label.focus(); }
+    });
+    document.addEventListener('click', event => {
+      if (extra.open && !extra.contains(event.target)) extra.open = false;
+    });
+    sync();
+  }
+  compactFilters(document.querySelector("#sidebar .sidebar-filters"));
+})();
 // ── Init (带全局Loading) ──
 async function init() {
     document.title = '项目管理系统';

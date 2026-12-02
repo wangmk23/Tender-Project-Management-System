@@ -170,7 +170,7 @@ test('admin can toggle admission and inspect observed browsers separately', asyn
     }];
     const html = context.renderDeviceAdmissionPanel();
     assert.match(html, /设备准入开关/);
-    assert.match(html, /关闭时无需申请/);
+    assert.match(html, /已关闭：局域网设备无需申请/);
     assert.match(html, /已连接设备/);
     assert.match(html, /Chrome · Android/);
     assert.match(html, /user-1/);

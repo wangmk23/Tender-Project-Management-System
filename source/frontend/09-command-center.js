@@ -358,7 +358,7 @@ function renderPriorityAction(item) {
             <small class="command-action-meta">${escHtml(planned)} · ${escHtml(owner)}</small>
         </span>
         <span class="command-action-time">${escHtml(commandUrgencyLabel(item))}</span>
-        <span class="command-action-arrow" aria-hidden="true">→</span>
+        <span class="command-action-arrow" aria-hidden="true">办理 ›</span>
     </button>`;
 }
 
@@ -429,7 +429,8 @@ function renderNearestNodeCountdown(node, now = new Date()) {
     const display = overdue
         ? {days: 0, hours: 0, minutes: 0, seconds: 0}
         : {days: parts.days, hours: parts.hours, minutes: parts.minutes, seconds: parts.seconds};
-    const countdown = `<strong class="${overdue ? 'is-overdue' : ''}" role="timer" aria-label="${escHtml(commandCountdownLabel(parts))}"><b data-countdown-unit="days">${display.days}</b><small>天</small><b data-countdown-unit="hours">${String(display.hours).padStart(2, '0')}</b><small>时</small><b data-countdown-unit="minutes">${String(display.minutes).padStart(2, '0')}</b><small>分</small><b data-countdown-unit="seconds">${String(display.seconds).padStart(2, '0')}</b><small>秒</small></strong>`;
+    const showSeconds = !overdue && parts.days === 0 && /开标|竞价/.test(node.stageName || node.stageKey || '');
+    const countdown = showSeconds ? `<strong class="${overdue ? 'is-overdue' : ''}" role="timer" aria-label="${escHtml(commandCountdownLabel(parts))}"><b data-countdown-unit="days">${display.days}</b><small>天</small><b data-countdown-unit="hours">${String(display.hours).padStart(2, '0')}</b><small>时</small><b data-countdown-unit="minutes">${String(display.minutes).padStart(2, '0')}</b><small>分</small><b data-countdown-unit="seconds">${String(display.seconds).padStart(2, '0')}</b><small>秒</small></strong>` : `<time class="command-node-date" datetime="${escHtml(String(node.plannedAt))}">${escHtml(commandDisplayPlan(node.plannedAt))}</time>`;
     const overdueBadge = overdue ? '<span class="command-node-status is-overdue">已逾期</span>' : '';
     return `<div class="command-node-countdown" data-command-deadline="${escHtml(String(node.plannedAt ?? ''))}" data-command-node-project="${escHtml(String(node.projectId ?? ''))}" data-command-node-stage="${escHtml(String(node.stageKey ?? ''))}">
         <div class="command-node-time">${countdown}${overdueBadge}</div>
@@ -609,6 +610,10 @@ function renderCommandCenterDashboard(model, now = new Date()) {
         </header>
 
         <section class="command-overview-grid">
+            <article class="command-panel command-action-queue">
+                <div class="command-panel-head"><div><span>待办节点</span><small>按紧急程度排序，点击直接处理对应阶段</small></div><button type="button" class="btn btn-ghost btn-sm" data-command-action="open-metric-list" data-metric="pending">全部待办 ${totalActionsCount}</button></div>
+                <div id="commandTaskArea">${renderCommandTaskArea(model)}</div>
+            </article>
             <article class="command-node-card" data-command-node-card>
                 <i class="command-node-accent" aria-hidden="true"></i>
                 <header class="command-node-head">
@@ -631,10 +636,6 @@ function renderCommandCenterDashboard(model, now = new Date()) {
         </section>
 
         <section class="command-content-grid">
-            <article class="command-panel command-action-queue">
-                <div class="command-panel-head"><div><span>待办节点</span><small>按紧急程度排序，点击直接处理对应阶段</small></div><button type="button" class="btn btn-ghost btn-sm" data-command-action="open-metric-list" data-metric="pending">全部待办 ${totalActionsCount}</button></div>
-                <div id="commandTaskArea">${renderCommandTaskArea(model)}</div>
-            </article>
             <article class="command-panel command-risk-panel">
                 <div class="command-panel-head"><div><span>风险事项</span><small>逾期、质疑与投诉</small></div><b class="${riskProjects.length > 0 ? 'has-risk' : 'is-zero'}" data-metric-zero="${riskProjects.length > 0 ? 'false' : 'true'}">${riskProjects.length}</b></div>
                 <div class="command-risk-list">${riskProjects.map(project => `<button type="button" data-command-action="select-project" data-project-id="${escHtml(String(project.id ?? ''))}">
@@ -1329,7 +1330,7 @@ function updateCommandCountdown(root = document, now = new Date()) {
                 target.classList.add('is-ticking');
             }
         });
-        node.setAttribute('aria-label', commandCountdownLabel(parts));
+        if (node.querySelector('[role="timer"]')) node.setAttribute('aria-label', commandCountdownLabel(parts));
         // 节点标签：逾期时红色
         const tag = node.closest('.command-node-card')?.querySelector?.('.command-node-tag');
         if (tag) tag.classList.toggle('is-overdue', parts.overdue);

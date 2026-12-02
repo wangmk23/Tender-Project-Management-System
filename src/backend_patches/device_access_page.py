@@ -50,6 +50,7 @@ def render_request_page(state, csrf_token) -> str:
   <h1>项目管理系统</h1>
   <p class="hint">申请访问</p>
   <p id="accessStatus" class="status" aria-live="polite">{status_text}</p>
+  <a id="accessEnter" href="/" style="color:#9bc9ff" {'' if status == 'approved' else 'hidden'}>进入系统</a>
   {error_markup}
   <form method="post" action="/request-access" {form_hidden}>
     <input type="hidden" name="csrf_token" value="{csrf}">
@@ -61,18 +62,19 @@ def render_request_page(state, csrf_token) -> str:
 </main>
 <script>
 (() => {{
-  if ({'true' if status == 'pending' else 'false'} !== true) return;
+  if ({'true' if status in ('pending','approved') else 'false'} !== true) return;
   const node = document.getElementById('accessStatus');
+  const enter = document.getElementById('accessEnter');
   const poll = async () => {{
     try {{
       const response = await fetch('/api/device-access/status', {{credentials:'same-origin',cache:'no-store'}});
       const data = await response.json();
-      if (data.status === 'approved') {{ node.textContent = '设备已批准，正在进入系统。'; location.replace('/'); return; }}
+      if (data.status === 'approved') {{ enter.hidden = false; node.textContent = '设备已批准，正在进入系统。'; location.replace('/'); return; }}
       if (data.status === 'rejected') {{ node.textContent = '申请未获批准，请联系管理员。'; return; }}
       setTimeout(poll, 3000);
     }} catch (_) {{ setTimeout(poll, 5000); }}
   }};
-  setTimeout(poll, 1200);
+  if ({'true' if status == 'approved' else 'false'}) poll(); else setTimeout(poll, 1200);
 }})();
 </script>
 </body>

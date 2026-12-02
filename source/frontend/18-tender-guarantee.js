@@ -18,7 +18,30 @@ async function loadTenderGuarantee(project=currentProject,{force=false}={}) {
     }
     const ledger=await tenderLedgerRequests.get(key);
     if(!ledger?.data)throw new Error('参与与保证金数据加载失败');
+    if ((project.tender_guarantee?.revision ?? -1) > ledger.revision) return project.tender_guarantee;
     project.tender_guarantee=ledger;return ledger;
+}
+
+async function refreshRefundStageLedger(project, stage, editor) {
+    const section = editor?.querySelector?.('[data-refund-ledger]');
+    if (!section) return;
+    const displayed = project.tender_guarantee;
+    const feedback = editor.querySelector('[data-refund-feedback]');
+    const isCurrent = () => currentProject?.id === project.id && editor.isConnected && editor.closest('#slidePanel.open');
+    try {
+        const saved = await loadTenderGuarantee(project, {force:true});
+        if (!isCurrent()) return;
+        const latest = currentProject.tender_guarantee;
+        const ledger = (latest?.revision ?? -1) > saved.revision ? latest : saved;
+        currentProject.tender_guarantee = ledger;
+        feedback.textContent = '';
+        if (JSON.stringify(displayed) === JSON.stringify(ledger)) return;
+        section.innerHTML = renderGuaranteeSection(currentProject);
+        editor.querySelector('[data-refund-roster]').innerHTML = renderParticipationSection(currentProject, stage);
+        if (typeof refreshAccountAccessControls === 'function') refreshAccountAccessControls();
+    } catch (error) {
+        if (isCurrent()) feedback.textContent = '保证金台账刷新失败，重新打开阶段可重试。';
+    }
 }
 function tgExpectedAmount(p,lotId){const amounts=p.tender_guarantee?.data?.amounts||[];return amounts.find(x=>String(x.lot_id??'')===String(lotId??''))?.amount??amounts.find(x=>x.lot_id===null)?.amount??'';}
 function tgInsufficient(p,row,lotId){const expected=tgExpectedAmount(p,lotId);return !p.no_deposit&&p.tender_guarantee?.policy?.strict_results!==false&&expected!==''&&['paid','unpaid'].includes(row?.deposit_status)&&Number(row.deposit_amount||0)<Number(expected);}
@@ -37,7 +60,8 @@ function tgStatus(text,kind) { return `<span class="tg-status tg-status-${['vali
 function renderParticipationSection(p,s) {
     const ledger=p?.tender_guarantee;
     if (!ledger) return '<div class="settings-note warning">参与名单尚未加载，请重新打开阶段。</div>';
-    const rows=(p.registrations||[]).map(r=>{const x=(ledger.data.records||[]).find(v=>String(v.registration_id)===String(r.id))||{};
+    const roster=ledger.roster || p.registrations || [];
+    const rows=roster.map(r=>{const x=(ledger.data.records||[]).find(v=>String(v.registration_id)===String(r.id))||{};
         const outstanding=x.deposit_status==='paid'&&Number(x.deposit_amount)>Number(x.refunded_amount||0);
         const cash=p.no_deposit?(outstanding?`<div class="tg-muted">历史缴款待退 ¥${(Number(x.deposit_amount)-Number(x.refunded_amount||0)).toFixed(2)}</div>`:''):`<div class="tg-muted">${escHtml(tgLabel(x.deposit_status||'unknown'))}${x.deposit_status==='paid'?` · 实缴 ¥${escHtml(x.deposit_amount)} · 已退 ¥${escHtml(x.refunded_amount||'0')}`:''}</div>`;
         const action=p.no_deposit?(outstanding?`<button class="btn btn-sm btn-secondary" onclick="showGuaranteeRefundForm(${Number(r.id)})">处理历史退款</button>`:''):`<button class="btn btn-sm btn-secondary" onclick="showGuaranteePaymentForm(${Number(r.id)})">登记缴款</button>`;
@@ -45,7 +69,7 @@ function renderParticipationSection(p,s) {
     }).join('');
     const stale=ledger.data.stale||ledger.summary?.stale,confirmed=ledger.data.confirmed&&!stale;
     const content=`<section class="tg-section"><div class="tg-heading"><h4>实际参与与有效投标</h4>${p.no_deposit?'':'<button class="btn btn-sm btn-secondary" onclick="showGuaranteeAmountForm()">保证金金额</button>'}${tgStatus(stale?'名单发生变化，请重新核对':confirmed?'名单已确认':'名单待确认',confirmed?'valid':'pending')}</div><p class="tg-muted">逐一核对实际参与、文件接收和有效性；报名记录不会自动成为有效投标。</p>${ledger.policy?.strict_results===false?'<div class="settings-note">历史已完成结果保留原供应商选项，登记不会改写既有结果。</div>':''}${rows||'<div class="empty-state">暂无报名记录</div>'}${rows?`<button type="button" class="btn ${confirmed?'btn-secondary':'btn-primary'} btn-sm" onclick="confirmTenderRoster()">${confirmed?'重新核对':'确认已核对参与名单'}</button>`:''}</section>`;
-    return confirmed ? `<details class="online-participation"><summary>实际参与名单已确认 · ${(p.registrations || []).length} 家（展开核对）</summary>${content}</details>` : content;
+    return confirmed ? `<details class="online-participation"><summary>实际参与名单已确认 · ${roster.length} 家（展开核对）</summary>${content}</details>` : content;
 }
 function tgRuleGroup(l,lot,scope){return (l.data.rules||[]).filter(r=>(r.lot_id??null)===(lot??null)&&r.scope===scope);}
 function tgPrimaryRule(rows){return rows.find(r=>r.enabled)||rows.at(-1);}
@@ -83,7 +107,34 @@ async function showGuaranteeRules(){
         const group=tgRuleGroup(l,lot,scope),r=tgPrimaryRule(group),old=group.filter(x=>x!==r);
         return `<article class="tg-rule-row" data-rule-group="${lot==null?'whole':Number(lot)}:${scope}"><div class="tg-rule-row-head"><div><strong>${escHtml(tgLabel(scope))}</strong><span class="tg-muted">${r?(r.enabled?'已启用':'未启用'):'未设置'}</span></div><button type="button" class="btn btn-sm ${r?'btn-secondary':'btn-primary'}" data-rule-id="${escHtml(r?.id||'')}" data-lot="${lot==null?'':Number(lot)}" data-scope="${scope}" onclick="showGuaranteeRuleForm(this.dataset.ruleId||null,{lot_id:this.dataset.lot?Number(this.dataset.lot):null,scope:this.dataset.scope})">${r?'编辑规则':'设置规则'}</button></div><p class="tg-muted">${r?escHtml(tgRuleSummary(p,r)):'设置并启用后，按该类别计算退还日期。'}</p>${old.length?`<details><summary>历史停用记录（${old.length}条）</summary><p class="tg-muted">原记录保留；不重复参与计算。可核对后移除停用配置，缴退记录与审计历史保留。</p>${old.map(o=>`<div class="tg-rule-history"><span>${escHtml(tgRuleSummary(p,o))}</span><button type="button" class="btn btn-xs btn-secondary" data-rule-id="${escHtml(o.id)}" onclick="tgRemoveDisabledRule(this.dataset.ruleId)">移除此停用记录</button></div>`).join('')}</details>`:''}</article>`;
     }).join('')}</section>`).join('');
-    showModal('保证金退还规则',`<div class="modal-form tg-form"><p class="settings-note">每个采购包、每类供应商管理一条规则。再次设置会编辑原规则；未启用的规则不计算退还日期。</p><p class="tg-muted">实际完成日期优先；阶段未完成时按计划日期在日历显示预计截止。原确认期限有变化时先复核。</p>${rows}</div>`);
+    showModal('保证金退还规则',`<div class="modal-form tg-form"><p class="settings-note">按采购包核对中标、未中标和未参加或无效供应商的退还规则。已启用的规则按阶段实际完成日期起算。</p>${rows}<details id="tgRuleHistory"><summary>规则变更记录</summary><div role="status"></div></details></div>`);
+    const history = document.getElementById('tgRuleHistory');
+    history?.addEventListener('toggle', async () => {
+        if (!history.open || history.dataset.loaded) return;
+        const host = history.querySelector('[role="status"]');
+        history.dataset.loaded='1';
+        host.textContent='正在读取规则记录…';
+        try {
+            const result=await api('GET',`/api/projects/${p.id}/tender-guarantee?history=rules`);
+            const describe = rule => rule ? `${tgRuleSummary(p,rule)} · 提前${rule.remind_days}天提醒 · ${rule.enabled?'已启用':'未启用'}` : '无规则';
+            host.innerHTML=(result.history || []).map(entry => `<section><h4>${escHtml(entry.recorded_at)} · ${escHtml(entry.actor)}</h4><p>${escHtml(entry.reason)}</p><ul>${entry.changes.map(({before,after})=>{
+                const rule=after||before;
+                return `<li>${escHtml(tgLot(p,rule.lot_id))} · ${escHtml(tgLabel(rule.scope))}：${escHtml(describe(before))} → ${escHtml(describe(after))}</li>`;
+            }).join('')}</ul></section>`).join('') || '暂无规则变更记录。';
+        } catch (error) {delete history.dataset.loaded;host.textContent=error.message || '读取失败，重新展开可重试。';}
+    });
+}
+
+function guaranteeReviewNotice(project, forArchive=false) {
+    const items=(project?.tender_guarantee?.items || []).filter(item => item.status==='review' && Number(item.balance)>0);
+    const missing=items.filter(item => ['rule_missing','rule_disabled'].includes(item.issue_code));
+    if (forArchive && items.length) {
+        const total=items.reduce((sum,item)=>sum+Math.round(Number(item.balance)*100),0);
+        return `<div class="settings-note warning"><strong>归档前核对保证金</strong><p>${items.length} 笔保证金仍待处理，合计 ¥${(total/100).toFixed(2)}。</p>${stageKeyForModule('deposit_refund',project) ? '<button type="button" class="btn btn-sm btn-secondary" onclick="reopenStageModule(\'deposit_refund\')">查看保证金台账</button>' : ''}</div>`;
+    }
+    if (forArchive || !missing.length) return '';
+    const groups=[...new Set(missing.map(item=>`${tgLot(project,item.lot_id)} · ${tgLabel(item.scope)}`))];
+    return `<div class="settings-note warning"><strong>${missing.length} 笔已缴保证金等待退还规则</strong><p>${escHtml(groups.join('、'))}</p><button type="button" class="btn btn-sm btn-primary" onclick="showGuaranteeRules()">补全退还规则</button></div>`;
 }
 async function tgRemoveDisabledRule(id){
     const p=currentProject,l=await tgReady(p);if(!l)return;const row=(l.data.rules||[]).find(r=>r.id===id);
@@ -107,14 +158,14 @@ function renderGuaranteeSection(p) {
     const list=chosen==='all'?all:all.filter(x=>x.scope===chosen);
     const tabs=scopes.map(k=>`<button type="button" role="tab" aria-selected="${k===chosen}" class="tg-scope-tab ${k===chosen?'active':''}" onclick="tgSetGuaranteeScope('${k}')">${k==='all'?'全部':escHtml(tgLabel(k))}<span>${k==='all'?all.length:all.filter(x=>x.scope===k).length}</span></button>`).join('');
     const cards=list.map(x=>{
-        const status=x.status==='pending'?'待退还':x.issue_code==='rule_disabled'?'规则未启用':x.issue_code==='rule_missing'?'未设置规则':tgLabel(x.status);
+        const status=x.status_label || (x.status==='pending'?'待退还':x.issue_code==='rule_disabled'?'规则未启用':x.issue_code==='rule_missing'?'未设置规则':tgLabel(x.status));
         const date=x.deadline?`退还截止：${escHtml(x.deadline.replace('T',' '))}`:x.estimated_deadline?`预计退还截止：${escHtml(x.estimated_deadline.replace('T',' '))}`:'退还截止：尚未生成';
         return `<article class="tg-deadline-card"><div class="tg-heading"><strong>${escHtml(x.supplier_name)}</strong>${tgStatus(status,x.status)}</div><div class="tg-muted">${escHtml(tgLot(p,x.lot_id))} · ${escHtml(tgLabel(x.scope||'unconfirmed'))}</div><div class="tg-balance">待退余额 ¥${escHtml(x.balance)}</div><div>${date}</div>${x.deadline&&x.status!=='returned'?`<div class="tg-countdown" data-refund-deadline="${escHtml(x.deadline)}">${typeof refundCountdown==='function'?escHtml(refundCountdown(x.deadline)):''}</div>`:''}<p class="tg-muted">${escHtml(x.status_detail||x.basis||'')}</p>${x.review_at?`<div>复核日期：${escHtml(x.review_at)}</div>`:''}${x.needs_recheck?`<div class="settings-note warning">保留原截止日，调整待复核${x.proposed_deadline?`：${escHtml(x.proposed_deadline.replace('T',' '))}`:''}。</div>`:''}<div class="tg-actions">${tgNextActionHtml(x)}${x.status!=='returned'?`<button class="btn btn-sm btn-primary" onclick="showGuaranteeRefundForm(${Number(x.registration_id)})">登记退款</button>`:''}<button class="btn btn-sm btn-secondary" onclick="showGuaranteeSpecialForm(${Number(x.registration_id)})">特殊处理</button></div></article>`;
     }).join('');
     const groups=new Map();for(const r of l.data.rules||[]){const key=`${r.lot_id??'whole'}:${r.scope}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
     const primary=[...groups.values()].map(tgPrimaryRule),duplicates=(l.data.rules||[]).length-primary.length;
     const rules=primary.map(r=>`<button type="button" class="btn btn-sm btn-secondary" data-tg-rule="${escHtml(r.id)}" onclick="showGuaranteeRuleForm(this.dataset.tgRule)">${escHtml(tgLot(p,r.lot_id))} · ${escHtml(tgLabel(r.scope))} · ${r.enabled?'已启用':'未启用'}</button>`).join('');
-    return `<section class="tg-section" data-guarantee-section><div class="tg-heading"><div><h4>保证金退还</h4><p class="tg-muted">实际完成日期优先；未完成时按计划日期预估。</p></div><div class="tg-actions"><button class="btn btn-sm btn-secondary" onclick="showGuaranteeAmountForm()">保证金金额</button><button class="btn btn-sm btn-secondary" onclick="showGuaranteeRules()">设置退还规则</button></div></div><div class="tg-rule-list">${rules}${duplicates?`<button type="button" class="btn btn-sm btn-secondary" onclick="showGuaranteeRules()">查看${duplicates}条历史停用记录</button>`:''}${all.some(x=>x.needs_recheck)?'<button class="btn btn-sm btn-primary" onclick="showGuaranteeRecalculation()">复核期限调整</button>':''}</div><div class="tg-scope-tabs" role="tablist" aria-label="保证金供应商分类">${tabs}</div>${l.summary?.mail_failed?`<div class="settings-note warning">${Number(l.summary.mail_failed)} 条邮件投递失败。<button class="btn btn-xs btn-secondary" onclick="retryGuaranteeMail()">重新排队</button></div>`:''}<div class="tg-deadline-grid">${cards||'<div class="empty-state">此分类暂无已确认缴纳记录。</div>'}</div></section>`;
+    return `<section class="tg-section" data-guarantee-section><div class="tg-heading"><div><h4>保证金退还</h4><p class="tg-muted">实际完成日期优先；未完成时按计划日期预估。</p></div><div class="tg-actions"><button class="btn btn-sm btn-secondary" onclick="showGuaranteeAmountForm()">保证金金额</button><button class="btn btn-sm btn-secondary" onclick="showGuaranteeRules()">设置退还规则</button></div></div>${guaranteeReviewNotice(p)}<div class="tg-rule-list">${rules}${duplicates?`<button type="button" class="btn btn-sm btn-secondary" onclick="showGuaranteeRules()">查看${duplicates}条历史停用记录</button>`:''}${all.some(x=>x.needs_recheck)?'<button class="btn btn-sm btn-primary" onclick="showGuaranteeRecalculation()">复核期限调整</button>':''}</div><div class="tg-scope-tabs" role="tablist" aria-label="保证金供应商分类">${tabs}</div>${l.summary?.mail_failed?`<div class="settings-note warning">${Number(l.summary.mail_failed)} 条邮件投递失败。<button class="btn btn-xs btn-secondary" onclick="retryGuaranteeMail()">重新排队</button></div>`:''}<div class="tg-deadline-grid">${cards||'<div class="empty-state">此分类暂无已确认缴纳记录。</div>'}</div></section>`;
 }
 
 function tgInput(id,label,value='',type='text',attrs='') { const money=type==='number'&&/金额|保证金/.test(label);return `<div class="form-group"><label for="${id}">${label}</label><input id="${id}" type="${money?'text':type}" ${money?'inputmode="decimal"':''} value="${escHtml(value)}" ${attrs}></div>`; }
@@ -147,7 +198,7 @@ async function tgSave(p,l,data,reason,flags={}) {
 }
 function tgSupplierContext(p,l,regId){
     const stored=(l.data.records||[]).find(x=>String(x.registration_id)===String(regId));
-    const r=(p.registrations||[]).find(x=>String(x.id)===String(regId))||(stored?{id:regId,company_name:stored.supplier_name_snapshot||'历史供应商',lot_id:stored.lot_id_snapshot}:null);
+    const r=(l.roster || p.registrations || []).find(x=>String(x.id)===String(regId))||(stored?{id:regId,company_name:stored.supplier_name_snapshot||'历史供应商',lot_id:stored.lot_id_snapshot}:null);
     if(!r){toast('报名记录已变化，请重新打开阶段','warning');return null;}
     const row={registration_id:Number(r.id),participation:'pending',validity:'pending',reason:'',deposit_status:'unknown',deposit_amount:'0',refunded_amount:'0',handling:'rule',handling_reason:'',review_at:'',manual_start_at:'',manual_deadline:'',manual_basis:'',...stored};
     return {r,row};
@@ -230,7 +281,7 @@ async function showGuaranteeRefundForm(regId){
 }
 async function showGuaranteeSpecialForm(regId){
     const p=currentProject,l=await tgReady(p);if(!l)return;const context=tgSupplierContext(p,l,regId);if(!context)return;const {r,row}=context;
-    showModal('保证金特殊处理',`<div class="modal-form tg-form">${tgSupplierHeading(p,r)}<p class="tg-muted">仅在暂缓、单独改期或更正误录时使用。普通退款不用填写这里。</p>${tgSelect('tgHandling','处理方式',['rule','review','hold'],row.handling)}<details ${row.handling==='hold'?'open':''}><summary>暂缓说明与复核日期</summary>${tgInput('tgHandlingReason','暂缓原因',row.handling_reason)}${tgInput('tgReviewAt','复核日期',row.review_at,'date')}</details><details ${row.manual_deadline?'open':''}><summary>手动调整退还期限</summary>${tgInput('tgManualStart','实际起算日',row.manual_start_at,'date')}${tgInput('tgManualDeadline','退还截止',row.manual_deadline,'datetime-local')}${tgInput('tgManualBasis','调整依据',row.manual_basis,'text','placeholder="例如：按采购人书面通知调整，通知日期……"')}</details><details><summary>更正误录缴款</summary><p class="tg-muted">正常退款不要减少实缴金额。更正会保留原记录。</p><label class="inline-check"><input type="checkbox" id="tgCashCorrection"> 已核对财务凭据，确认更正误录</label>${tgSelect('tgDepositStatus','更正后的缴纳情况',['unknown','unpaid','paid'],row.deposit_status)}${tgInput('tgDepositAmount','更正后的实缴金额',row.deposit_amount,'number','min="0" step="0.01"')}${tgInput('tgRefundedAmount','更正后的累计已退金额',row.refunded_amount,'number','min="0" step="0.01"')}${tgInput('tgCashBasis','更正依据','','text','placeholder="例如：原登记金额误录，已核对到账回单"')}</details><p class="tg-muted">本次暂缓、改期或更正的依据将写入操作记录；其他调整请在下方补充说明。</p>${tgAuditForm(l,{optional:true})}</div>`,async()=>{
+    showModal('保证金特殊处理',`<div class="modal-form tg-form">${tgSupplierHeading(p,r)}<p class="tg-muted">仅在暂缓、单独改期或更正误录时使用。普通退款不用填写这里。</p>${tgSelect('tgHandling','处理方式',['rule','review','hold'],row.handling)}<details ${row.handling==='hold'?'open':''}><summary>暂缓说明与复核日期</summary>${tgInput('tgHandlingReason','暂缓原因',row.handling_reason)}${tgInput('tgReviewAt','复核提醒日期（填写后生成日历事项）',row.review_at,'date')}</details><details ${row.manual_deadline?'open':''}><summary>手动调整退还期限</summary>${tgInput('tgManualStart','实际起算日',row.manual_start_at,'date')}${tgInput('tgManualDeadline','退还截止',row.manual_deadline,'datetime-local')}${tgInput('tgManualBasis','调整依据',row.manual_basis,'text','placeholder="例如：按采购人书面通知调整，通知日期……"')}</details><details><summary>更正误录缴款</summary><p class="tg-muted">正常退款不要减少实缴金额。更正会保留原记录。</p><label class="inline-check"><input type="checkbox" id="tgCashCorrection"> 已核对财务凭据，确认更正误录</label>${tgSelect('tgDepositStatus','更正后的缴纳情况',['unknown','unpaid','paid'],row.deposit_status)}${tgInput('tgDepositAmount','更正后的实缴金额',row.deposit_amount,'number','min="0" step="0.01"')}${tgInput('tgRefundedAmount','更正后的累计已退金额',row.refunded_amount,'number','min="0" step="0.01"')}${tgInput('tgCashBasis','更正依据','','text','placeholder="例如：原登记金额误录，已核对到账回单"')}</details><p class="tg-muted">本次暂缓、改期或更正的依据将写入操作记录；其他调整请在下方补充说明。</p>${tgAuditForm(l,{optional:true})}</div>`,async()=>{
         const correction=document.getElementById('tgCashCorrection').checked;
         const x={...row,handling:tgValue('tgHandling'),handling_reason:tgValue('tgHandlingReason'),review_at:tgValue('tgReviewAt'),manual_start_at:tgValue('tgManualStart'),manual_deadline:tgValue('tgManualDeadline'),manual_basis:tgValue('tgManualBasis')};
         if(correction)Object.assign(x,{deposit_status:tgValue('tgDepositStatus'),deposit_amount:tgValue('tgDepositAmount'),refunded_amount:tgValue('tgRefundedAmount'),cash_correction_basis:tgValue('tgCashBasis')});
@@ -249,7 +300,7 @@ async function showGuaranteeSpecialForm(regId){
 async function confirmTenderRoster() {
     const p=currentProject,l=await tgReady(p);if(!l)return;
     showModal('确认实际参与名单',`<div class="modal-form"><div class="settings-note warning">请逐一核对当前采购包、实际参与、文件接收及有效性。确认不会自动将待确认记录变为有效投标。</div></div>`,async()=>{
-        const data=JSON.parse(JSON.stringify(l.data));delete data.stale;data.confirmed=true;
+        const data=JSON.parse(JSON.stringify(l.data));delete data.stale;
         return tgSave(p,l,data,'确认已核对参与名单',{confirm_roster:true});
     });
 }

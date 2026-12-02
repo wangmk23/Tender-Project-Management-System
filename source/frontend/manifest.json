@@ -122,6 +122,10 @@
       "marker": "// ── Special result registration ──"
     },
     {
+      "file": "29-workspace-filters.js",
+      "marker": "// ── 侧栏项目状态筛选"
+    },
+    {
       "file": "08-bootstrap.js",
       "marker": "// ── Init (带全局Loading) ──"
     }
@@ -174,6 +178,9 @@
     },
     {
       "file": "src/project_manager/static/css/preview-window.css"
+    },
+    {
+      "file": "src/project_manager/static/css/workspace-fields.css"
     }
   ]
 }

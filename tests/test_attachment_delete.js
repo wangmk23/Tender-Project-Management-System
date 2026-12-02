@@ -22,10 +22,12 @@ function extractFunction(source, name) {
     throw new Error(`cannot parse ${name}`);
 }
 
-async function runDelete(confirmed, editingStageKey, apiError = null) {
+async function runDelete(confirmed, editingStageKey, apiError = null, slideOpen = Boolean(editingStageKey)) {
     const calls = [];
     const messages = [];
+    const editor = {};
     const sandbox = {
+        document: {querySelector: () => slideOpen ? editor : null},
         currentProject: {id: 7, attachments: [{id: 12, filename: '模拟文件.pdf'}]},
         editingStageKey,
         confirmDialog: async (...args) => { messages.push(args); return confirmed; },
@@ -63,6 +65,9 @@ Promise.resolve()
         assert.match(main.messages[0][1], /模拟文件\.pdf/);
         assert.deepEqual(main.calls.filter(call => ['show', 'hide'].includes(call[0])),
             [['show'], ['hide']]);
+
+        const closed = await runDelete(true, 'result_announced', null, false);
+        assert.equal(closed.calls.some(call => call[0] === 'slide'), false);
 
         const slide = await runDelete(true, 'result_announced');
         assert.deepEqual(slide.calls.find(call => call[0] === 'slide'),

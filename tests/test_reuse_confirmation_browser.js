@@ -33,7 +33,7 @@ test('reuse confirmation and special bases support four themes, desktop/phone la
             assert.equal(await page.evaluate(()=>fixtureRequests.filter(x=>x.method==='PUT').length),0);await page.evaluate(()=>closeModal());
             await summary.focus();await page.keyboard.press('Enter');
             await capture(page,`${theme}-${width}-suggestion`);
-            const reason=page.locator('#quantityReason0');await reason.fill('已核对两家有效投标，可按本次依据继续');await reason.focus();const focus=await reason.evaluate(el=>getComputedStyle(el).boxShadow);assert.notEqual(focus,'none',`${theme}/${width}: visible input focus`);
+            const reason=page.locator('#quantityReason0');await reason.fill('已核对两家有效投标，可按本次依据继续');await reason.focus();const focus=await reason.evaluate(el=>{const style=getComputedStyle(el);return el===document.activeElement && (style.boxShadow!=='none' || (style.outlineStyle!=='none' && parseFloat(style.outlineWidth)>=2));});assert.ok(focus,`${theme}/${width}: visible input focus`);
             const confirm=page.getByRole('button',{name:'确认本次数量并继续',exact:true});await confirm.focus();await page.keyboard.press('Enter');await page.waitForFunction(()=>fixtureRequests.some(x=>x.method==='POST'));
             assert.equal(await page.evaluate(()=>fixtureRequests.find(x=>x.method==='POST').body.stage_key),'evaluation');
             await page.evaluate(()=>{fixtureQuantity.decision_reused=true;openStageSlide('publication');});await page.waitForFunction(()=>document.querySelector('#stageQuantityCard').textContent.includes('已沿用数量确认'));

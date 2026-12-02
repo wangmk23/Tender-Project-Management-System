@@ -258,6 +258,27 @@ class NotificationChannelsTests(unittest.TestCase):
         self.assertNotIn("示例采购人",text)
         self.assertNotIn("空白卡采购",text)
 
+    def test_rule_configuration_review_names_cause_and_opens_guarantee_module(self):
+        p = self.client.post('/api/projects', headers=self._headers(), json={
+            'number':'NC-GUARANTEE-02', 'name':'复核原因验证', 'method':'公开招标', 'year':2026,
+        }).json
+        root = f'/api/projects/{p["id"]}'
+        supplier = self.client.post(root + '/registrations', headers=self._headers(),
+                                    json={'company_name':'合成供应商'}).json
+        ledger = self.client.get(root + '/tender-guarantee').json
+        ledger['data'].update(records=[dict(registration_id=supplier['id'], participation='absent', validity='pending',
+                                            reason='未参加', deposit_status='paid', deposit_amount='100', handling='rule')], rules=[])
+        saved = self.client.put(root + '/tender-guarantee', headers=self._headers(), json={
+            'revision':ledger['revision'], 'data':ledger['data'], 'reason':'合成缴款',
+        })
+        self.assertEqual(saved.status_code, 200, saved.json)
+        with self.app.app_context():
+            events = nc._collect_due_events(self.ctx, datetime(2026, 12, 2, 9))
+        review = next(e for e in events if e['category']=='guarantee' and e['project_id']==p['id'])
+        self.assertIn('待配置退还规则', review['title'])
+        self.assertEqual(review['target']['module'], 'deposit_refund')
+        self.assertEqual(review['group_content'][0]['rows'][0]['refund_status'], '待配置退还规则')
+
     def test_dispatch_in_app_desktop_aggregation_webhook_retry_and_per_user_read(self):
         # Create 3 due projects so desktop aggregation triggers (>2 -> 1 aggregated popup)
         now = datetime(2026, 11, 24, 10, 0, 0)

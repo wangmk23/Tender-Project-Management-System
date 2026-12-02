@@ -172,6 +172,7 @@ test('method sync confirmation and read-only history support four themes, keyboa
                 api = async (method, url, body) => {syncCalls.push({method, url, body}); return method === 'POST' ? result : {...currentProject, record_version:'v2'};};
                 toast = () => {}; refreshProject = async () => {}; renderInfo(); PMIcons.render(document.body);
             }, {theme, result:preview()});
+            await page.locator('.method-controls summary').click();
             await page.getByRole('button', {name:'同步所选方式流程', exact:true}).click();
             await page.locator('#confirmDialog.open').waitFor();
             const bounds = await page.locator('#confirmDialog').evaluate(el => {const r = el.getBoundingClientRect(); return {left:r.left, right:r.right, top:r.top, bottom:r.bottom};});

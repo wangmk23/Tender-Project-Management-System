@@ -42,3 +42,5 @@
     .rb-filter-chip, .rb-item-actions button, .rb-header-actions button {min-height: 44px;}
     .rb-search-wrap {max-width: none;flex-basis: 100%;}
 }
+.rb-more summary {cursor:pointer;padding:6px;color:var(--text2)}
+.rb-more[open] button {margin-top:4px}

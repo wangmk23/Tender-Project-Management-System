@@ -229,6 +229,78 @@ class TenderGuaranteeApiTests(unittest.TestCase):
         self.assertEqual(updated.status_code,200,updated.json)
         self.assertFalse(updated.json['data']['confirmed'])
 
+    def test_unknown_fields_cannot_silently_change_rules_or_revision(self):
+        before = self.client.get('/api/projects/1/tender-guarantee').json
+        denied = self.save(before['data'], policy={'days': 20})
+        self.assertEqual(denied.status_code, 422)
+        self.assertIn('data.rules', denied.json['error'])
+        after = self.client.get('/api/projects/1/tender-guarantee').json
+        self.assertEqual(after['revision'], before['revision'])
+        self.assertEqual(after['data'], before['data'])
+
+    def test_explicit_roster_confirmation_preserves_validity_checks(self):
+        saved = self.save(dict(records=[self.record], rules=[]), confirm_roster=True)
+        self.assertEqual(saved.status_code, 200, saved.json)
+        self.assertTrue(saved.json['data']['confirmed'])
+        self.assertEqual(saved.json['summary']['valid'], 1)
+        self.assertEqual([r['id'] for r in saved.json['roster']], [1, 2])
+        self.assertEqual(self.save(saved.json['data'], confirm_roster=True).status_code, 409)
+
+    def test_completed_project_keeps_cash_and_only_actionable_reminders(self):
+        row = dict(self.record, participation='absent', validity='pending', reason='未参加',
+                   deposit_status='paid', deposit_amount='100', handling='rule')
+        data = dict(records=[row], rules=[])
+        saved = self.save(data)
+        self.assertEqual(saved.status_code, 200, saved.json)
+        item = saved.json['items'][0]
+        self.assertEqual((item['issue_code'], item['status_label'], item['review_at']),
+                         ('rule_missing', '待配置退还规则', ''))
+        now = datetime(2026, 10, 15)
+        def events(progress):
+            with self.app.app_context():
+                p = self.db.session.get(self.Project, 1)
+                p.progress = progress
+                return tg.reminder_events(self.db, [p], now)
+        self.assertEqual([e['refund_status'] for e in events(80)], ['待配置退还规则'])
+        self.assertEqual(events(100), [])
+        row['review_at'] = '2026-10-15'
+        self.assertEqual(self.save(data, 1, reason='指定人工复核日').status_code, 200)
+        self.assertEqual([e['event_type'] for e in events(100)], ['deposit_review'])
+        rule = dict(id='r1', lot_id=None, scope='exception', enabled=False,
+                    manual_start_at='2026-10-01', days=5, day_kind='calendar', remind_days=1)
+        data['rules'] = [rule]
+        row['review_at'] = ''
+        off = self.save(data, 2, reason='登记停用规则')
+        self.assertEqual(off.json['items'][0]['status_label'], '退还规则未启用')
+        self.assertEqual(events(100), [])
+        rule['enabled'] = True
+        on = self.save(data, 3, reason='按模拟采购文件启用')
+        self.assertEqual(on.json['items'][0]['deadline'], '2026-10-06')
+        self.assertEqual([e['event_type'] for e in events(100)], ['deposit_refund'])
+        self.assertEqual(on.json['summary']['balance'], '100.00')
+        row['refunded_amount'] = '100'
+        paid = self.save(data, 4)
+        self.assertEqual(paid.json['items'][0]['status'], 'returned')
+        self.assertEqual(events(100), [])
+
+    def test_rule_history_includes_older_edits_and_excludes_unrelated_registrations(self):
+        rule = dict(id='r1', lot_id=None, scope='exception', enabled=True,
+                    manual_start_at='2026-10-01', days=5, day_kind='calendar', remind_days=1)
+        data = dict(records=[], rules=[rule])
+        self.assertEqual(self.save(data, reason='录入模拟依据').status_code, 200)
+        rule['days'] = 20
+        self.assertEqual(self.save(data, 1, reason='核对采购文件后调整天数').status_code, 200)
+        duplicate = self.save(dict(records=[], rules=[rule, dict(rule, id='r2')]), 2)
+        self.assertEqual(duplicate.status_code, 400)
+        for revision in range(2, 24):
+            self.assertEqual(self.save(data, revision, reason='日常台账复核').status_code, 200)
+        history = self.client.get('/api/projects/1/tender-guarantee?history=rules').json['history']
+        self.assertEqual([entry['revision'] for entry in history], [2, 1])
+        edit = history[0]
+        self.assertEqual((edit['actor'], edit['reason']), ('测试经办', '核对采购文件后调整天数'))
+        self.assertTrue(edit['recorded_at'])
+        self.assertEqual((edit['changes'][0]['before']['days'], edit['changes'][0]['after']['days']), (5, 20))
+
     def test_notice_requires_valid_announced_winner(self):
         self.save(dict(records=[self.record],rules=[],confirmed=True))
         bad=self.client.post('/api/projects/1/notice-deliveries',json={'supplier_name':'甲'})

@@ -2,7 +2,7 @@
 (() => {
     'use strict';
     const shapes = {
-        inbox: '<path fill="var(--icon-soft)" d="M5 5h14l3 10v5H2v-5z"/><path d="M5 5h14l3 10v5H2v-5l3-10zM2 15h6l2 3h4l2-3h6"/><path d="M12 3v9m-3-3 3 3 3-3"/>',
+        inbox: '<g stroke="none"><path d="M3 12 6 6h12l3 6v8H3Z" fill="#CEE0EE"/><path d="M3 13h5l2 3h4l2-3h5v7H3Z" fill="#305C82"/><path d="M12 2v8m-3-3 3 3 3-3" fill="none" stroke="#305C82"/></g>',
         document: '<path fill="var(--icon-soft)" d="M5 2h9l5 5v15H5z"/><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6"/>',
         edit: '<path fill="var(--icon-soft)" d="M4 4h13v16H4z"/><path d="M10 4H4v16h15v-8"/><path fill="var(--icon-accent)" d="m10 12 9-9 3 3-9 9-4 1z"/><path d="m10 12 9-9 3 3-9 9-4 1z"/>',
         search: '<circle cx="10" cy="10" r="7" fill="var(--icon-soft)"/><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',

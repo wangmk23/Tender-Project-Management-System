@@ -1225,7 +1225,7 @@ function renderBoard() {
                 </div>
             </div>`;
         }).join('');
-        return `<div class="board-col" data-board-state="${col.key}">
+        return `<div class="board-col${col.stages.length ? '' : ' board-col-empty'}" data-board-state="${col.key}">
             <h3>${col.name} (${col.stages.length})</h3>
             <div class="board-col-body">${cards || '<div style="font-size:12px;color:var(--text3);padding:12px 0">暂无</div>'}</div>
         </div>`;

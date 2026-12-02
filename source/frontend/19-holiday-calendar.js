@@ -56,7 +56,7 @@ function hcShowPreview(result){
     const errors=Array.isArray(result.errors)?result.errors:result.errors?[result.errors]:[];
     const ready=Boolean(result.token)&&!errors.length&&['ready','unchanged','no_change',undefined].includes(result.status)&&result.impacts?.status!=='unavailable';
     if(result.impacts?.error)errors.push({message:result.impacts.error});
-    document.getElementById('hcPreview').innerHTML=`<section class="deadline-card"><h3>更新预览</h3>${errors.length?`<ul class="deadline-feedback" role="alert">${errors.map(e=>`<li>${escHtml(typeof e==='string'?e:[e.sheet,e.row?`第${e.row}行`:'',e.field,e.message,e.hint].filter(Boolean).join(' · '))}</li>`).join('')}</ul>`:''}<p>${escHtml(result.message||hcText(result.summary)||'请核对日期变动及业务影响。')}</p><details><summary>查看新增、移除和变更日期</summary><pre class="deadline-diff">${escHtml(hcText(result.diff||{}))}</pre></details><div id="hcImpacts"></div>${ready?'<label class="inline-check"><input id="hcComplete" type="checkbox">我已核对所选年度的完整安排，确认替换该年度安排</label><div class="deadline-actions"><button id="hcCommit" class="btn btn-primary">确认更新</button><button id="hcCancelPreview" class="btn btn-secondary">取消预览</button></div>':'<p class="deadline-muted">请修正文件后重新上传；当前有效安排未改变。</p>'}</section>`;
+    document.getElementById('hcPreview').innerHTML=`<section class="deadline-card"><h3>更新预览</h3>${errors.length?`<ul class="deadline-feedback" role="alert">${errors.map(e=>`<li>${escHtml(typeof e==='string'?e:[e.sheet,e.row?`第${e.row}行`:'',e.field,e.message,e.hint].filter(Boolean).join(' · '))}</li>`).join('')}</ul>`:''}<p>${escHtml(result.message||hcText(result.summary)||'请核对日期变动及业务影响。')}</p><details><summary>查看新增、移除和变更日期</summary><div class="holiday-diff">${renderHolidayDiff(result.diff||{})}</div></details><div id="hcImpacts"></div>${ready?'<label class="inline-check"><input id="hcComplete" type="checkbox">我已核对所选年度的完整安排，确认替换该年度安排</label><div class="deadline-actions"><button id="hcCommit" class="btn btn-primary">确认更新</button><button id="hcCancelPreview" class="btn btn-secondary">取消预览</button></div>':'<p class="deadline-muted">请修正文件后重新上传；当前有效安排未改变。</p>'}</section>`;
     hcRenderImpacts(result);hcBind('hcCommit',hcCommitImport);hcBind('hcCancelPreview',()=>{if(state.busy)return;state.preview=null;document.getElementById('hcPreview').innerHTML='';});
 }
 function hcRenderImpacts(result){
@@ -114,3 +114,19 @@ function refundCountdown(value,now=new Date()) {
     return `剩余 ${Math.floor(minutes/1440)} 天 ${Math.floor(minutes%1440/60)} 小时 ${minutes%60} 分`;
 }
 setInterval(()=>{document.querySelectorAll('[data-refund-deadline]').forEach(el=>{el.textContent=refundCountdown(el.dataset.refundDeadline);});},60000);
+function renderHolidayDiff(diff = {}) {
+    function entryTitle(entry) {
+        if (!entry) return '';
+        return [entry.name, entry.festival_name, {holiday:'放假',workday:'补班',festival:'节日当天'}[entry.kind]]
+            .filter(Boolean).join(' · ');
+    }
+    const groups = [['added','新增'],['removed','移除'],['changed','变更']].map(([key, label]) => {
+        const rows = Array.isArray(diff[key]) ? diff[key] : [];
+        if (!rows.length) return '';
+        return `<section><h4>${label}（${rows.length}）</h4><ul>${rows.map(row =>
+            `<li><time>${escHtml(row.date)}</time><span>${escHtml(key === 'changed'
+                ? `${entryTitle(row.before)} → ${entryTitle(row.after)}` : entryTitle(row))}</span></li>`
+        ).join('')}</ul></section>`;
+    }).join('');
+    return groups || '<p>日期安排无变化</p>';
+}

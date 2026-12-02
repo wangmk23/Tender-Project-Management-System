@@ -4,6 +4,14 @@ const query = new URLSearchParams(location.search);
 const session = query.get('session') || '';
 let disposed = false;
 let observer;
+const passwordDialog = document.getElementById('passwordDialog');
+const passwordObserver = new MutationObserver(() => {
+    if (passwordDialog.open) {
+        notify('password');
+        document.getElementById('password').focus();
+    }
+});
+passwordObserver.observe(passwordDialog, {attributes: true, attributeFilter: ['open']});
 function notify(type, extra = {}) {
     if (!disposed && parent !== window) parent.postMessage({type: 'pm-pdf-reader', event: type, session, ...extra}, location.origin);
 }
@@ -111,4 +119,4 @@ try {
     notify('error',{message:'PDF 阅读器暂不可用，请重试或下载原件'});
     document.body.textContent = 'PDF 阅读器暂不可用，请返回重试或下载原件。';
 }
-window.addEventListener('pagehide', () => {disposed = true; observer?.disconnect(); window.PDFViewerApplication?.close().catch(() => {});}, {once:true});
+window.addEventListener('pagehide', () => {disposed = true; observer?.disconnect(); passwordObserver.disconnect(); window.PDFViewerApplication?.close().catch(() => {});}, {once:true});

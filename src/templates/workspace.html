@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -17,7 +17,7 @@
   <aside class="sidebar" id="sidebar" aria-label="项目导航与项目列表">
     <div class="sidebar-header">
       <div class="logo"><img src="/static/app-logo.svg" alt=""> 项目管理系统</div>
-      <button class="sidebar-settings-btn" id="sidebarSettingsBtn" title="系统设置" aria-label="系统设置" onclick="switchView('settings');closeSidebar()"><span data-ui-icon="⚙"></span></button>
+      <button class="sidebar-settings-btn" id="sidebarSettingsBtn" title="系统设置" aria-label="系统设置" onclick="switchView('settings');closeSidebar()"><svg class="workspace-icon" data-name="settings" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 17h18" stroke="#6B9BB9"/><rect x="6" y="2.5" width="5" height="7" rx="1.8" fill="#305C82"/><rect x="14" y="13.5" width="5" height="7" rx="1.8" fill="#305C82"/></svg></button>
       <button class="sidebar-close" aria-label="收起侧栏" onclick="closeSidebar()"><span data-ui-icon="✕"></span></button>
     </div>
     <div class="sidebar-search">
@@ -36,13 +36,13 @@
     </div>
     <nav class="sidebar-nav">
       <button type="button" class="nav-item active" onclick="switchView('dashboard');closeSidebar()" data-view="dashboard" aria-current="page">
-        总览看板
+        <svg class="workspace-icon" data-name="overview" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="9" height="18" rx="2.4" fill="#276DBD"/><rect x="13" y="3" width="9" height="8" rx="2.2" fill="#629DE0"/><rect x="13" y="13" width="9" height="8" rx="2.2" fill="#BBD6F3"/><path d="M5 7h3" stroke="white"/></svg> 总览看板
       </button>
       <button type="button" class="nav-item" onclick="switchView('calendar');closeSidebar()" data-view="calendar">
-        日历视图
+        <svg class="workspace-icon" data-name="calendar" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="17" rx="3" fill="#BBD6F3"/><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2Z" fill="#276DBD"/><path d="M7.5 3v3M16.5 3v3" stroke="#276DBD"/><rect x="6" y="12" width="4" height="3.6" rx="1" fill="#276DBD"/><path d="M13 13.8h4m-10 4h3" stroke="#629DE0"/></svg> 日历视图
       </button>
       <button type="button" class="nav-item" onclick="switchView('procure');closeSidebar()" data-view="procure">
-        采购方式看板
+        <svg class="workspace-icon" data-name="methods" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5Z" fill="#276DBD"/><path d="m2 11 10 5 10-5v3l-10 5-10-5Z" fill="#629DE0"/><path d="m2 16 10 5 10-5v2l-10 5-10-5Z" fill="#BBD6F3"/></svg> 采购方式看板
       </button>
     </nav>
     <div class="sidebar-section-title">
@@ -51,7 +51,7 @@
     </div>
     <div class="sidebar-project-list" id="projectList"></div>
     <div class="sidebar-footer">
-      <button class="btn btn-primary btn-block" id="sidebarNewProjectBtn" onclick="showNewProjectModal();closeSidebar()"><span data-ui-icon="+"></span> 新建项目</button>
+      <button class="btn btn-primary btn-block" id="sidebarNewProjectBtn" onclick="showNewProjectModal();closeSidebar()"><svg class="workspace-icon" data-name="new-project" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7V5a2 2 0 0 1 2-2h5l3 3h7a2 2 0 0 1 2 2v2H2Z" fill="#b5d7ef"/><rect x="2" y="8" width="20" height="13" rx="2.5" fill="#ffffff"/><path d="M12 11v7m-3.5-3.5h7" stroke="#205d9c"/></svg> 新建项目</button>
       <button class="btn btn-danger btn-block" id="sidebarBatchDeleteBtn" style="display:none" onclick="batchDeleteProjects()">删除选中项目</button>
     </div>
   </aside>
@@ -120,7 +120,7 @@
             <div class="progress-bar-thin"><div class="progress-fill-thin" id="progressFill"></div></div>
             <span id="progressText" class="progress-label"></span>
           </div>
-          <button type="button" class="btn btn-secondary" onclick="editCurrentProject()">编辑</button>
+          <button type="button" class="btn btn-secondary" onclick="editCurrentProject()"><svg class="workspace-icon" data-name="edit" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16-1 5 5-1 11-11-4-4Z" fill="#305C82"/><path d="m16 4 1.5-1.5a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L20 8Z" fill="#6B9BB9"/><path d="m5.5 16.5 1.5 1.5" stroke="white"/></svg> 编辑</button>
           <details class="project-more-menu" id="projectMoreMenu">
             <summary class="btn btn-ghost project-more-trigger" aria-label="更多项目操作" title="更多操作" aria-haspopup="menu">⋯</summary>
             <div class="project-more-dropdown" role="menu" aria-label="更多项目操作">
@@ -130,11 +130,11 @@
         </div>
       </div>
       <div class="project-tabs" id="projectTabs" role="tablist" aria-label="项目内容">
-        <button type="button" class="tab active" id="project-tab-board" data-tab="board" role="tab" aria-selected="true" aria-controls="tab-board" tabindex="0" onclick="switchProjectTab('board')">看板</button>
-        <button type="button" class="tab" id="project-tab-timeline" data-tab="timeline" role="tab" aria-selected="false" aria-controls="tab-timeline" tabindex="-1" onclick="switchProjectTab('timeline')">进度</button>
-        <button type="button" class="tab" id="project-tab-tasks" data-tab="tasks" role="tab" aria-selected="false" aria-controls="tab-tasks" tabindex="-1" onclick="switchProjectTab('tasks')">任务</button>
-        <button type="button" class="tab" id="project-tab-info" data-tab="info" role="tab" aria-selected="false" aria-controls="tab-info" tabindex="-1" onclick="switchProjectTab('info')">信息</button>
-        <button type="button" class="tab" id="project-tab-attachments" data-tab="attachments" role="tab" aria-selected="false" aria-controls="tab-attachments" tabindex="-1" onclick="switchProjectTab('attachments')">附件<span id="attachmentBadge" style="display:none" class="attachment-count-badge"></span></button>
+        <button type="button" class="tab active" id="project-tab-board" data-tab="board" role="tab" aria-selected="true" aria-controls="tab-board" tabindex="0" onclick="switchProjectTab('board')"><svg class="workspace-icon" data-name="board" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="2.5" fill="#CEE1ED"/><path d="M6 7h4m-4 4h4m4-4h4" stroke="#305D84"/><path d="M14 11h4v5h-4z" fill="#6899B7"/></svg> 看板</button>
+        <button type="button" class="tab" id="project-tab-timeline" data-tab="timeline" role="tab" aria-selected="false" aria-controls="tab-timeline" tabindex="-1" onclick="switchProjectTab('timeline')"><svg class="workspace-icon" data-name="timeline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v16" stroke="#6899B7"/><circle cx="6" cy="5" r="3" fill="#305D84"/><circle cx="6" cy="12" r="2.2" fill="#6899B7"/><circle cx="6" cy="19.5" r="2.2" fill="#CEE1ED" stroke="#6899B7"/><path d="M12 5h8m-8 7h5m-5 7h7" stroke="#305D84"/></svg> 进度</button>
+        <button type="button" class="tab" id="project-tab-tasks" data-tab="tasks" role="tab" aria-selected="false" aria-controls="tab-tasks" tabindex="-1" onclick="switchProjectTab('tasks')"><svg class="workspace-icon" data-name="tasks" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="2.5" fill="#CEE1ED"/><rect x="8" y="2" width="8" height="5" rx="2" fill="#6899B7"/><path d="m7.5 14 3 3 6-7" fill="none" stroke="#305D84"/></svg> 任务</button>
+        <button type="button" class="tab" id="project-tab-info" data-tab="info" role="tab" aria-selected="false" aria-controls="tab-info" tabindex="-1" onclick="switchProjectTab('info')"><svg class="workspace-icon" data-name="details" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h9l5 5v15H5Z" fill="#CEE1ED"/><path d="M14 2v6h5" fill="#6899B7"/><path d="M8.5 12H16m-7.5 4h6" stroke="#305D84"/></svg> 信息</button>
+        <button type="button" class="tab" id="project-tab-attachments" data-tab="attachments" role="tab" aria-selected="false" aria-controls="tab-attachments" tabindex="-1" onclick="switchProjectTab('attachments')"><svg class="workspace-icon" data-name="attachment" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 7.6-7.6a2.6 2.6 0 0 1 3.7 3.7l-8.6 8.6a4.6 4.6 0 0 1-6.5-6.5L13 3.4" fill="none" stroke="#305D84"/><path d="m9 14 6.7-6.7" fill="none" stroke="#6899B7"/></svg> 附件<span id="attachmentBadge" style="display:none" class="attachment-count-badge"></span></button>
       </div>
       <div class="project-tab-content">
         <div class="project-tab active" id="tab-board" role="tabpanel" aria-labelledby="project-tab-board">

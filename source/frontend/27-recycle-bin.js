@@ -101,8 +101,8 @@ function renderRecycleBinResultsHtml() {
                 ${parentWarn}
               </div>
               <div class="rb-item-actions">
-                ${item.can_restore ? `<button type="button" class="btn btn-sm btn-secondary" ${busy || item.parent_project_deleted ? 'disabled' : ''} onclick="restoreRecycleBinItem(${item.id})">${busy ? '处理中…' : '恢复'}</button>` : ''}
-                ${item.can_purge ? `<button type="button" class="btn btn-sm btn-danger btn-quiet-danger" ${busy ? 'disabled' : ''} onclick="purgeRecycleBinItem(${item.id})">彻底删除</button>` : ''}
+                ${item.can_restore ? `<button type="button" class="btn btn-sm btn-primary" ${busy || item.parent_project_deleted ? 'disabled' : ''} onclick="restoreRecycleBinItem(${item.id})">${busy ? '处理中…' : '恢复'}</button>` : ''}
+                ${item.can_purge ? `<details class="rb-more"><summary>更多操作</summary><button type="button" class="btn btn-sm btn-secondary" ${busy ? 'disabled' : ''} onclick="purgeRecycleBinItem(${item.id})">彻底删除</button></details>` : ''}
               </div>
             </article>`;
         }).join('')}

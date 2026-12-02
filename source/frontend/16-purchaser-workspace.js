@@ -10,7 +10,7 @@ function ensurePurchaserBoardWorkspace() {
             nav.type = 'button';
             nav.className = 'nav-item';
             nav.dataset.view = 'purchasers';
-            nav.innerHTML = "<span class=\"nav-icon\"><span data-ui-icon='🏢'></span></span><span>按采购人分类</span>";
+            nav.innerHTML = '<svg class="workspace-icon" data-name="purchasers" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21V5l11-3v19" fill="#276DBD"/><path d="M13 9h6v5h-6z" fill="#BBD6F3"/><path d="M5.5 8v1m4-2v1m-4 4v1m4-2v1" stroke="white"/><circle cx="17" cy="14" r="3" fill="#629DE0"/><path d="M11.5 22c0-6.5 11-6.5 11 0" fill="#629DE0"/></svg><span>按采购人分类</span>';
             nav.onclick = () => switchView('purchasers');
             procureNav.insertAdjacentElement('afterend', nav);
         }
