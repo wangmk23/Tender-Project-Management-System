@@ -330,6 +330,7 @@ function calendarEventMetadata(event) {
     return {
         name: String(snapshot?.name || eventName || saved?.name || definitionName || legacy?.name || online?.name || event.stage_name || '项目节点'),
         icon: String(snapshot?.icon || eventIcon || saved?.icon || definitionIcon || legacy?.icon || online?.icon || event.icon || '📌'),
+        openingLocation: String(event.opening_location || '').trim(),
     };
 }
 
@@ -358,7 +359,8 @@ function calendarStatusBadge(status, compact=false) {
 }
 
 function calendarEventDescription(event, dateStr, now=Date.now()) {
-    return [event.project_number, event.project_name, calendarEventMetadata(event).name,
+    const metadata = calendarEventMetadata(event);
+    return [event.project_number, event.project_name, metadata.name, metadata.openingLocation,
         event.planned_time, calendarEventStatus(event,dateStr,now).label].filter(Boolean).join(' · ');
 }
 
@@ -435,6 +437,7 @@ function calendarAgendaHtml(dateStr, events = []) {
         const canOpen = Number.isSafeInteger(projectId) && projectId > 0;
         const metadata = calendarEventMetadata(event);
         const stageName = escHtml(metadata.name);
+        const venue = metadata.openingLocation ? openingLocationHtml(metadata.openingLocation) : '';
         const projectName = escHtml(event.project_name || event.name || '未命名项目');
         const projectNumber = escHtml(event.number || event.project_number || '');
         const icon = metadata.icon;
@@ -446,7 +449,7 @@ function calendarAgendaHtml(dateStr, events = []) {
         const detail=event.kind==='deposit_refund' ? `<small>${escHtml(event.supplier_name||'')} · 待退 ${escHtml(event.balance||'')} 元${event.estimated?' · 按阶段计划预估':''}${event.needs_recheck?' · 期限待复核':''}</small>` : '';
         return `<button type="button" class="calendar-agenda-item ${status.key}" data-calendar-status="${status.key}" data-calendar-event-date="${escHtml(dateStr)}" data-calendar-event-index="${index}" data-stage-key="${escHtml(event.stage_key || event.key || event.stage_name || '')}" ${canOpen ? `onclick="${action}"` : 'disabled'}>
             <span class="calendar-agenda-time">${time}<i></i></span>
-            <span class="calendar-agenda-copy"><strong><span><span data-ui-icon="${escHtml(icon)}"></span></span>${stageName}</strong>${calendarStatusBadge(status)}<span>${projectName}</span>${projectNumber ? `<small>${projectNumber}</small>` : ''}${detail}</span>
+            <span class="calendar-agenda-copy"><strong${venue ? ' class="has-opening-location"' : ''}><span><span data-ui-icon="${escHtml(icon)}"></span></span>${stageName}${venue}</strong>${calendarStatusBadge(status)}<span>${projectName}</span>${projectNumber ? `<small>${projectNumber}</small>` : ''}${detail}</span>
             <span class="calendar-agenda-arrow" aria-hidden="true">›</span>
         </button>`;
     }).join('');
@@ -585,7 +588,8 @@ function renderCalendar(data, year = calendarYear, month = calendarMonth) {
                     const status=calendarEventStatus(event,c.date_str);
                     const time = event.planned_time ? `<time>${escHtml(event.planned_time)}</time>` : '';
                     const metadata = calendarEventMetadata(event);
-                    return `<span class="calendar-cell-event ${status.key}" data-calendar-status="${status.key}" data-calendar-event-date="${escHtml(c.date_str)}" data-calendar-event-index="${index}" title="${escHtml(calendarEventDescription(event,c.date_str))}"><i><span data-ui-icon="${escHtml(metadata.icon)}"></span></i>${time}<b>${escHtml(metadata.name)}</b>${calendarStatusBadge(status,true)}</span>`;
+                    const venue = metadata.openingLocation ? `<span class="calendar-opening-location"> · ${escHtml(metadata.openingLocation)}</span>` : '';
+                    return `<span class="calendar-cell-event ${status.key}${venue ? ' has-opening-location' : ''}" data-calendar-status="${status.key}" data-calendar-event-date="${escHtml(c.date_str)}" data-calendar-event-index="${index}" title="${escHtml(calendarEventDescription(event,c.date_str))}"><i><span data-ui-icon="${escHtml(metadata.icon)}"></span></i>${time}<b>${escHtml(metadata.name)}${venue}</b>${calendarStatusBadge(status,true)}</span>`;
                 }).join('');
                 const holidayDescription=[holiday.festival_name,holiday.label==='休'?'放假':holiday.label==='班'?'调休补班':''].filter(Boolean).join('，');
                 const label = `${year}年${month}月${c.day}日，${isToday ? '今天，' : ''}${holidayDescription?`${holidayDescription}，`:''}${events.length ? `${events.length}个项目节点` : '无项目节点'}`;

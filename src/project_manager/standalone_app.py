@@ -88,7 +88,7 @@ def _resolve_app_version() -> str:
                     return f"v{ver}"
         except (OSError, ValueError, TypeError):
             pass
-    return "v5.10.10"
+    return "v5.10.11"
 
 
 STANDALONE_APP_SIGNATURE = "standalone-pure-source-app-v1"

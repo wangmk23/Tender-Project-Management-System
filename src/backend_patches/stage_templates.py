@@ -452,6 +452,30 @@ def enrich_stage_locations(connection, sql_text, project_id, payload, *, prefetc
     return payload
 
 
+def calendar_opening_locations(connection, sql_text, year: int, month: int) -> dict[tuple[int, str], str]:
+    """Read this month's venues, including stages backed by the legacy ORM."""
+    if __package__:
+        from . import schema_models
+    else:
+        import schema_models
+
+    columns = schema_models.table_columns(connection, "stages", sql_text)
+    if "opening_location" not in columns:
+        return {}
+    modules = "modules_json" if "modules_json" in columns else "NULL AS modules_json"
+    rows = _mapping_rows(_execute(connection, sql_text,
+        f"SELECT project_id, stage_key, opening_location, {modules} FROM stages "
+        "WHERE planned_datetime GLOB :month AND opening_location <> ''",
+        {"month": f"{year:04d}-{month:02d}-*"}))
+    result = {}
+    for row in rows:
+        key = row["stage_key"]
+        venue = row["opening_location"].strip()
+        if venue and "bid_opening" in _snapshot_modules(row["modules_json"], legacy_modules_for_stage(key)):
+            result[(row["project_id"], key)] = venue
+    return result
+
+
 def _stored_snapshot_modules(modules: Iterable[str] | None) -> list[str]:
     values = [str(value) for value in list(modules or ["common"])]
     if "common" not in values:

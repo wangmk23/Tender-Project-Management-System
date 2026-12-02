@@ -716,10 +716,16 @@ async function saveStageFromSlide({onlineDraft=false}={}) {
             }
             if(typeof saveOnlineBiddingInline === 'function') await saveOnlineBiddingInline(data,{draft:onlineDraft});
             const result = await api('PUT', `/api/projects/${pid}/stages/${stageApiSegment(key)}`, data);
+            const saved = result?.stages?.find(row => row.key === key);
+            const target = currentProject?.id === pid ? currentProject.stages.find(row => row.key === key) : null;
+            if (saved && target) {
+                if (editingStageKey === key) Object.assign(target, saved);
+                // api() may have already merged the saved value into the model.
+                if ('opening_location' in data && typeof saved.opening_location === 'string') {
+                    refreshBoardStageSummary(target, currentProject);
+                }
+            }
             if (currentProject?.id===pid && editingStageKey===key) {
-                const saved = result?.stages?.find(stage=>stage.key===key);
-                const stage = currentProject.stages.find(stage=>stage.key===key);
-                if (saved && stage) Object.assign(stage,saved);
                 if(currentProject.electronic_tender && result?.record_version)currentProject.electronic_tender.record_version=result.record_version;
                 if(typeof adoptElectronicOwnStageVersion==='function')adoptElectronicOwnStageVersion(pid,result?.record_version);
                 if (saved?.record_version !== undefined && editor && editor === document.querySelector?.('#slideBody .stage-editor')) editor.recordVersion = saved.record_version;

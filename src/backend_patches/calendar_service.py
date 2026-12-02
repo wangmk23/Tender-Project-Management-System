@@ -60,12 +60,13 @@ def preview_impacts(db,Project,year,snapshot,cache_dir=None):
 
 def register(app,db,models):
     from flask import jsonify,request,session
+    from sqlalchemy import text
     if getattr(app,'_holiday_calendar_registered',False):return
     Project=models['Project']; cache=Path(models['DATA_DIR'])/'holiday_calendar'
 
     # Offline handlers retain endpoint names used by existing installations.
-    if __package__: from . import holiday_import
-    else: import holiday_import
+    if __package__: from . import holiday_import,stage_templates
+    else: import holiday_import,stage_templates
     holiday_import.register(app,db,models)
 
     def preferences():
@@ -84,21 +85,29 @@ def register(app,db,models):
     @app.after_request
     def enrich(response):
         if request.path!='/api/calendar' or request.method!='GET' or response.status_code!=200 or not response.is_json:return response
+        payload=response.get_json()
         try:
             year=int(request.args.get('year',datetime.now().year));month=int(request.args.get('month',datetime.now().month))
-            if not 1<=month<=12 or not 2000<=year<=2100:return response
-            _,tg=_modules();events=tg.calendar_events(db,tg.guarantee_projects(db,Project),year,month,cache)
-            if getattr(app,'_business_deadlines_registered',False):
-                if __package__: from . import business_deadlines as deadlines
-                else: import business_deadlines as deadlines
-                events.extend(deadlines.calendar_events(db,Project,year,month,cache))
-            data=enrich_calendar(response.get_json(),year,month,events,cache);db.session.commit()
-            response.set_data(json.dumps(data,ensure_ascii=False));response.headers.pop('Content-Length',None)
+            stage_events = [event for cell in payload.get('cells', []) for event in cell.get('events', [])
+                            if event.get('stage_key') and event.get('kind') in (None, 'stage')]
+            if stage_events:
+                venues = stage_templates.calendar_opening_locations(db.session, text, year, month)
+                for event in stage_events:
+                    venue = venues.get((event.get('project_id'), event['stage_key']))
+                    if venue:
+                        event['opening_location'] = venue
+            if 1<=month<=12 and 2000<=year<=2100:
+                _,tg=_modules();events=tg.calendar_events(db,tg.guarantee_projects(db,Project),year,month,cache)
+                if getattr(app,'_business_deadlines_registered',False):
+                    if __package__: from . import business_deadlines as deadlines
+                    else: import business_deadlines as deadlines
+                    events.extend(deadlines.calendar_events(db,Project,year,month,cache))
+                payload=enrich_calendar(payload,year,month,events,cache);db.session.commit()
         except Exception:
             db.session.rollback();app.logger.exception('日历扩展数据读取失败')
             # Do not claim a confirmed holiday year when this extension failed.
-            data=response.get_json();data['holiday_calendar']={'year':request.args.get('year'),'confirmed':False,'error':'CALENDAR_EXTENSION_FAILED'}
-            response.set_data(json.dumps(data,ensure_ascii=False));response.headers.pop('Content-Length',None)
+            payload['holiday_calendar']={'year':request.args.get('year'),'confirmed':False,'error':'CALENDAR_EXTENSION_FAILED'}
+        response.set_data(json.dumps(payload,ensure_ascii=False));response.headers.pop('Content-Length',None)
         return response
     app._holiday_calendar_registered=True
 

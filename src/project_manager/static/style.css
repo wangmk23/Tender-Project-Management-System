@@ -3577,6 +3577,13 @@ button.nav-item {
 .calendar-cell-event {flex-wrap:wrap;}
 .calendar-cell-event b {flex:1 1 2em;}
 .calendar-cell-event .calendar-node-status {margin-left:auto;}
+.calendar-cell-event.has-opening-location { flex-wrap:nowrap; }
+.calendar-cell-event.has-opening-location b { flex:1 1 0; }
+.calendar-opening-location,.opening-location { color:var(--text2);font-weight:500; }
+#view-project .stage-card-summary > .opening-location { padding:0;background:transparent; }
+.opening-location { overflow-wrap:anywhere; }
+.calendar-agenda-copy strong.has-opening-location { flex-wrap:wrap; }
+.calendar-agenda-copy strong .opening-location { flex:0 1 auto;max-width:100%;font-size:var(--ui-copy-size,13px); }
 .calendar-cell-event.overdue,.calendar-agenda-item.overdue {border-left-color:var(--status-error);}
 .calendar-event-dots i.overdue {background:var(--status-error);}
 .calendar-cell-event.review,.calendar-cell-event.estimated,.calendar-agenda-item.review,.calendar-agenda-item.estimated {border-left-color:var(--status-warning);}

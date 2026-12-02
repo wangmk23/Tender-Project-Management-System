@@ -783,6 +783,10 @@ function escHtml(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+function openingLocationHtml(venue) {
+    return `<span class="opening-location"><i role="img" aria-label="开标地点"><i data-ui-icon="📍"></i></i> ${escHtml(venue)}</span>`;
+}
+
 function stageKeyToken(value) {
     return encodeURIComponent(String(value ?? '')).replace(/'/g, '%27');
 }
@@ -2597,9 +2601,14 @@ function stageCardSummary(s, p) {
     if (stageHasModule(s, 'registration', p) && regs.length) {
         parts.push(`<span style="color:var(--success);font-weight:600"><span data-ui-icon='📝'></span> ${regs.length} 家供应商已报名</span>`);
     }
-    if ((stageHasModule(s, 'bid_opening', p) || stageHasModule(s, 'evaluation', p)) && plannedDate(s)) {
+    const isOpening = stageHasModule(s, 'bid_opening', p);
+    const venue = isOpening ? (s.opening_location || '').trim() : '';
+    if (venue) parts.push(openingLocationHtml(venue));
+    // The main row already shows the plan on a pending opening card.
+    const showPlan = isOpening ? (s.skipped || s.completed_date) : stageHasModule(s, 'evaluation', p);
+    if (showPlan && plannedDate(s)) {
         const t = plannedTime(s);
-        parts.push(`<span style="color:var(--primary)"><span data-ui-icon="${escHtml(stageHasModule(s, 'bid_opening', p)?'🎯':'📊')}"></span> ${formatDate(plannedDate(s))}${t?' '+t:''}</span>`);
+        parts.push(`<span style="color:var(--primary)"><span data-ui-icon="${isOpening ? '🎯' : '📊'}"></span> ${formatDate(plannedDate(s))}${t?' '+t:''}</span>`);
     }
     if (stageHasModule(s, 'responsible_person', p)) {
         const owner = s.responsible_person || (s.key === 'doc_prepare' ? p.prepare_owner : s.key === 'doc_review' ? p.review_owner : '');
@@ -2628,6 +2637,13 @@ function stageCardSummary(s, p) {
     }
 
     return parts.length ? `<div class="stage-card-summary">${parts.join('')}</div>` : '';
+}
+
+function refreshBoardStageSummary(stage, project) {
+    const card = document.querySelector(`#boardContent .task-card[data-stage-key="${CSS.escape(stage.key)}"]`);
+    if (!card) return;
+    card.querySelector('.stage-card-summary')?.remove();
+    card.querySelector('.task-actions').insertAdjacentHTML('beforebegin', stageCardSummary(stage, project));
 }
 
 // ── Render Board (看板) ──
@@ -2711,6 +2727,7 @@ function renderBoard() {
         const cards = col.stages.map(s => {
             const isSkipped = s.skipped;
             const timing = stageTiming(s);
+            const showTimingBadge = timing.label && !(timing.cls === 'planned' && stageHasModule(s, 'bid_opening', p));
             let cls = isSkipped ? 'task-card task-skipped task-done' : (s.completed ? 'task-card task-done' : `task-card ${timing.cls}`);
             if (stageHasModule(s, 'result_publication', p) && challengeStateOf(p)) cls += ' task-challenge';
             const dateStr = isSkipped ? '<span data-ui-icon="⚠️"></span> 不适用' : (s.completed_date ? stageDateTimeText(s.completed_at || s.completed_date) : (plannedDate(s) ? '计划:'+stageDateTimeText(s.planned_at) : '未设置计划时间'));
@@ -2727,7 +2744,7 @@ function renderBoard() {
             return `<div class="${cls}" data-stage-key="${escHtml(s.key)}" onclick="openStageSlide(stageKeyFromToken('${keyToken}'))">
                 ${checkbox}
                 <div class="task-title"><button type="button" class="task-open-btn" aria-label="处理阶段：${escHtml(displayName)}" onclick="event.stopPropagation();openStageSlide(stageKeyFromToken('${keyToken}'))"><span data-ui-icon="${escHtml(definition.icon)}"></span> ${escHtml(displayName)}</button>${isSkipped ? ' <span class="task-skipped-label">(不适用)</span>' : ''}</div>
-                <div class="task-detail">${dateStr} ${timing.label ? `<span class="timing-badge ${timing.cls}">${timing.label}</span>` : ''}</div>
+                <div class="task-detail">${dateStr} ${showTimingBadge ? `<span class="timing-badge ${timing.cls}">${timing.label}</span>` : ''}</div>
                 ${stageCardSummary(s, p)}
                 <div class="task-actions">
                     ${isSkipped ? "<span style=\"font-size:11px;color:var(--text3)\"><span data-ui-icon='⚠️'></span> 已跳过</span>" :
@@ -5853,10 +5870,16 @@ async function saveStageFromSlide({onlineDraft=false}={}) {
             }
             if(typeof saveOnlineBiddingInline === 'function') await saveOnlineBiddingInline(data,{draft:onlineDraft});
             const result = await api('PUT', `/api/projects/${pid}/stages/${stageApiSegment(key)}`, data);
+            const saved = result?.stages?.find(row => row.key === key);
+            const target = currentProject?.id === pid ? currentProject.stages.find(row => row.key === key) : null;
+            if (saved && target) {
+                if (editingStageKey === key) Object.assign(target, saved);
+                // api() may have already merged the saved value into the model.
+                if ('opening_location' in data && typeof saved.opening_location === 'string') {
+                    refreshBoardStageSummary(target, currentProject);
+                }
+            }
             if (currentProject?.id===pid && editingStageKey===key) {
-                const saved = result?.stages?.find(stage=>stage.key===key);
-                const stage = currentProject.stages.find(stage=>stage.key===key);
-                if (saved && stage) Object.assign(stage,saved);
                 if(currentProject.electronic_tender && result?.record_version)currentProject.electronic_tender.record_version=result.record_version;
                 if(typeof adoptElectronicOwnStageVersion==='function')adoptElectronicOwnStageVersion(pid,result?.record_version);
                 if (saved?.record_version !== undefined && editor && editor === document.querySelector?.('#slideBody .stage-editor')) editor.recordVersion = saved.record_version;
@@ -6368,6 +6391,7 @@ function calendarEventMetadata(event) {
     return {
         name: String(snapshot?.name || eventName || saved?.name || definitionName || legacy?.name || online?.name || event.stage_name || '项目节点'),
         icon: String(snapshot?.icon || eventIcon || saved?.icon || definitionIcon || legacy?.icon || online?.icon || event.icon || '📌'),
+        openingLocation: String(event.opening_location || '').trim(),
     };
 }
 
@@ -6396,7 +6420,8 @@ function calendarStatusBadge(status, compact=false) {
 }
 
 function calendarEventDescription(event, dateStr, now=Date.now()) {
-    return [event.project_number, event.project_name, calendarEventMetadata(event).name,
+    const metadata = calendarEventMetadata(event);
+    return [event.project_number, event.project_name, metadata.name, metadata.openingLocation,
         event.planned_time, calendarEventStatus(event,dateStr,now).label].filter(Boolean).join(' · ');
 }
 
@@ -6473,6 +6498,7 @@ function calendarAgendaHtml(dateStr, events = []) {
         const canOpen = Number.isSafeInteger(projectId) && projectId > 0;
         const metadata = calendarEventMetadata(event);
         const stageName = escHtml(metadata.name);
+        const venue = metadata.openingLocation ? openingLocationHtml(metadata.openingLocation) : '';
         const projectName = escHtml(event.project_name || event.name || '未命名项目');
         const projectNumber = escHtml(event.number || event.project_number || '');
         const icon = metadata.icon;
@@ -6484,7 +6510,7 @@ function calendarAgendaHtml(dateStr, events = []) {
         const detail=event.kind==='deposit_refund' ? `<small>${escHtml(event.supplier_name||'')} · 待退 ${escHtml(event.balance||'')} 元${event.estimated?' · 按阶段计划预估':''}${event.needs_recheck?' · 期限待复核':''}</small>` : '';
         return `<button type="button" class="calendar-agenda-item ${status.key}" data-calendar-status="${status.key}" data-calendar-event-date="${escHtml(dateStr)}" data-calendar-event-index="${index}" data-stage-key="${escHtml(event.stage_key || event.key || event.stage_name || '')}" ${canOpen ? `onclick="${action}"` : 'disabled'}>
             <span class="calendar-agenda-time">${time}<i></i></span>
-            <span class="calendar-agenda-copy"><strong><span><span data-ui-icon="${escHtml(icon)}"></span></span>${stageName}</strong>${calendarStatusBadge(status)}<span>${projectName}</span>${projectNumber ? `<small>${projectNumber}</small>` : ''}${detail}</span>
+            <span class="calendar-agenda-copy"><strong${venue ? ' class="has-opening-location"' : ''}><span><span data-ui-icon="${escHtml(icon)}"></span></span>${stageName}${venue}</strong>${calendarStatusBadge(status)}<span>${projectName}</span>${projectNumber ? `<small>${projectNumber}</small>` : ''}${detail}</span>
             <span class="calendar-agenda-arrow" aria-hidden="true">›</span>
         </button>`;
     }).join('');
@@ -6623,7 +6649,8 @@ function renderCalendar(data, year = calendarYear, month = calendarMonth) {
                     const status=calendarEventStatus(event,c.date_str);
                     const time = event.planned_time ? `<time>${escHtml(event.planned_time)}</time>` : '';
                     const metadata = calendarEventMetadata(event);
-                    return `<span class="calendar-cell-event ${status.key}" data-calendar-status="${status.key}" data-calendar-event-date="${escHtml(c.date_str)}" data-calendar-event-index="${index}" title="${escHtml(calendarEventDescription(event,c.date_str))}"><i><span data-ui-icon="${escHtml(metadata.icon)}"></span></i>${time}<b>${escHtml(metadata.name)}</b>${calendarStatusBadge(status,true)}</span>`;
+                    const venue = metadata.openingLocation ? `<span class="calendar-opening-location"> · ${escHtml(metadata.openingLocation)}</span>` : '';
+                    return `<span class="calendar-cell-event ${status.key}${venue ? ' has-opening-location' : ''}" data-calendar-status="${status.key}" data-calendar-event-date="${escHtml(c.date_str)}" data-calendar-event-index="${index}" title="${escHtml(calendarEventDescription(event,c.date_str))}"><i><span data-ui-icon="${escHtml(metadata.icon)}"></span></i>${time}<b>${escHtml(metadata.name)}${venue}</b>${calendarStatusBadge(status,true)}</span>`;
                 }).join('');
                 const holidayDescription=[holiday.festival_name,holiday.label==='休'?'放假':holiday.label==='班'?'调休补班':''].filter(Boolean).join('，');
                 const label = `${year}年${month}月${c.day}日，${isToday ? '今天，' : ''}${holidayDescription?`${holidayDescription}，`:''}${events.length ? `${events.length}个项目节点` : '无项目节点'}`;

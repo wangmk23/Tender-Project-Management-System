@@ -1085,9 +1085,14 @@ function stageCardSummary(s, p) {
     if (stageHasModule(s, 'registration', p) && regs.length) {
         parts.push(`<span style="color:var(--success);font-weight:600"><span data-ui-icon='📝'></span> ${regs.length} 家供应商已报名</span>`);
     }
-    if ((stageHasModule(s, 'bid_opening', p) || stageHasModule(s, 'evaluation', p)) && plannedDate(s)) {
+    const isOpening = stageHasModule(s, 'bid_opening', p);
+    const venue = isOpening ? (s.opening_location || '').trim() : '';
+    if (venue) parts.push(openingLocationHtml(venue));
+    // The main row already shows the plan on a pending opening card.
+    const showPlan = isOpening ? (s.skipped || s.completed_date) : stageHasModule(s, 'evaluation', p);
+    if (showPlan && plannedDate(s)) {
         const t = plannedTime(s);
-        parts.push(`<span style="color:var(--primary)"><span data-ui-icon="${escHtml(stageHasModule(s, 'bid_opening', p)?'🎯':'📊')}"></span> ${formatDate(plannedDate(s))}${t?' '+t:''}</span>`);
+        parts.push(`<span style="color:var(--primary)"><span data-ui-icon="${isOpening ? '🎯' : '📊'}"></span> ${formatDate(plannedDate(s))}${t?' '+t:''}</span>`);
     }
     if (stageHasModule(s, 'responsible_person', p)) {
         const owner = s.responsible_person || (s.key === 'doc_prepare' ? p.prepare_owner : s.key === 'doc_review' ? p.review_owner : '');
@@ -1116,6 +1121,13 @@ function stageCardSummary(s, p) {
     }
 
     return parts.length ? `<div class="stage-card-summary">${parts.join('')}</div>` : '';
+}
+
+function refreshBoardStageSummary(stage, project) {
+    const card = document.querySelector(`#boardContent .task-card[data-stage-key="${CSS.escape(stage.key)}"]`);
+    if (!card) return;
+    card.querySelector('.stage-card-summary')?.remove();
+    card.querySelector('.task-actions').insertAdjacentHTML('beforebegin', stageCardSummary(stage, project));
 }
 
 // ── Render Board (看板) ──
@@ -1199,6 +1211,7 @@ function renderBoard() {
         const cards = col.stages.map(s => {
             const isSkipped = s.skipped;
             const timing = stageTiming(s);
+            const showTimingBadge = timing.label && !(timing.cls === 'planned' && stageHasModule(s, 'bid_opening', p));
             let cls = isSkipped ? 'task-card task-skipped task-done' : (s.completed ? 'task-card task-done' : `task-card ${timing.cls}`);
             if (stageHasModule(s, 'result_publication', p) && challengeStateOf(p)) cls += ' task-challenge';
             const dateStr = isSkipped ? '<span data-ui-icon="⚠️"></span> 不适用' : (s.completed_date ? stageDateTimeText(s.completed_at || s.completed_date) : (plannedDate(s) ? '计划:'+stageDateTimeText(s.planned_at) : '未设置计划时间'));
@@ -1215,7 +1228,7 @@ function renderBoard() {
             return `<div class="${cls}" data-stage-key="${escHtml(s.key)}" onclick="openStageSlide(stageKeyFromToken('${keyToken}'))">
                 ${checkbox}
                 <div class="task-title"><button type="button" class="task-open-btn" aria-label="处理阶段：${escHtml(displayName)}" onclick="event.stopPropagation();openStageSlide(stageKeyFromToken('${keyToken}'))"><span data-ui-icon="${escHtml(definition.icon)}"></span> ${escHtml(displayName)}</button>${isSkipped ? ' <span class="task-skipped-label">(不适用)</span>' : ''}</div>
-                <div class="task-detail">${dateStr} ${timing.label ? `<span class="timing-badge ${timing.cls}">${timing.label}</span>` : ''}</div>
+                <div class="task-detail">${dateStr} ${showTimingBadge ? `<span class="timing-badge ${timing.cls}">${timing.label}</span>` : ''}</div>
                 ${stageCardSummary(s, p)}
                 <div class="task-actions">
                     ${isSkipped ? "<span style=\"font-size:11px;color:var(--text3)\"><span data-ui-icon='⚠️'></span> 已跳过</span>" :

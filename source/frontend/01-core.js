@@ -783,6 +783,10 @@ function escHtml(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+function openingLocationHtml(venue) {
+    return `<span class="opening-location"><i role="img" aria-label="开标地点"><i data-ui-icon="📍"></i></i> ${escHtml(venue)}</span>`;
+}
+
 function stageKeyToken(value) {
     return encodeURIComponent(String(value ?? '')).replace(/'/g, '%27');
 }
