@@ -15990,7 +15990,7 @@ async function localFilesClick(event) {
         }
     } finally {v.busy=false; if(localFilesActive(context))renderLocalProjectFiles();}
 }
-// ── Trading center electronic tender: cutoff counts, then original opening roster and quotes ──
+// ── Electronic public tender: cutoff counts, then original opening roster and quotes ──
 let electronicCutoffTimer=null;
 const electronicRequests=new Map();
 const electronicDrafts=new Map();
