@@ -257,7 +257,7 @@ async function saveProjectInfo({syncMethodFlow = false} = {}) {
         const methodChanged = data.procurement_method_id && data.procurement_method_id !== p.procurement?.method_id;
         const electronicChanged=typeof data.electronic_tender==='boolean'&&data.electronic_tender!==isElectronicTender(p);
         if(electronicChanged&&!methodChanged&&!syncMethodFlow){
-            const target=data.electronic_tender?'公开招标-电子标':'公开招标';
+            const target=document.getElementById('infoMethod').selectedOptions[0].textContent;
             if(!await confirmDialog('更改为'+target,(data.electronic_tender?'报名阶段改为截止后确认报名有效性，开标解密后登记供应商和报价。':'报名阶段恢复原供应商登记方式。')+'已有供应商、报价、附件、保证金和阶段完成记录保留，本次不替换阶段流程。确认更改？'))return false;
             if(!isCurrent())throw new Error('页面或草稿已变化，请重新核对后保存。');
         }

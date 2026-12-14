@@ -48,9 +48,10 @@ def verify(candidate):
                     assert settings['login_subtitle'] == '招标项目管理', settings['login_subtitle']
                     checks.append('neutral system settings load')
                     catalog=client.request('GET','/api/procurement-methods')
-                    assert catalog['management_mode']=='custom' and len(catalog['methods'])==8
+                    assert catalog['management_mode']=='custom' and len(catalog['methods'])==10
+                    assert {m['name'] for m in catalog['methods']} == set(METHODS) | {'询价','其他'}
                     assert all(row['user_owned'] and not row.get('reference_preset') for row in catalog['methods'])
-                    checks.append('eight original methods without national reference auto-install')
+                    checks.append('original and center methods without national reference auto-install')
                     legacy={row['name']:row for row in catalog['methods']}
                     assert all(row['regime'] is None for row in legacy.values())
                     checks.append('original methods usable without regime assignment')

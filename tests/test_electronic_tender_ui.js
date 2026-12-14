@@ -68,3 +68,22 @@ test('existing project information distinguishes public tender and electronic ch
 test('package reprocurement keeps real catalog identities and does not offer a project-only electronic variant',()=>{
  const w=setup();const m=w.systemSettings.procurement_catalog.methods[0];m.name='公开招标';m.builtin_kind='公开招标';assert.doesNotMatch(w.procurementSelectOptions(null,'reprocure'),/electronic:/);w.close();
 });
+
+test('center options keep original ids, names and normal choices',()=>{
+ const w=setup(), cat=w.systemSettings.procurement_catalog;
+ const methods=['公开招标','邀请招标','竞争性谈判','询价','单一来源','竞争性磋商','其他'];
+ cat.methods=[...methods,'网上竞价','遴选','直选','自建'].map((name,i)=>({id:'m'+i,name,enabled:true}));
+ const select=w.document.createElement('select');
+ select.innerHTML=w.procurementSelectOptions();
+ assert.deepEqual([...select.options].filter(o=>o.value.startsWith('electronic:')).map(o=>o.text),methods.map(n=>n+'-电子标'));
+ for(const [i,name] of methods.entries()){
+   const project={method:name+'-电子标',procurement:{method_id:'m'+i,name_snapshot:name,electronic_tender:true}};
+   select.innerHTML=w.procurementSelectOptions(project,'change');
+   assert.equal(select.value,'electronic:m'+i);
+   assert.equal(w.procurementProjectLabel(project),name+'-电子标');
+   assert.equal(w.procurementSelectionPayload(select.value).procurement_method_id,'m'+i);
+ }
+ cat.methods[3].enabled=false;
+ assert.doesNotMatch(w.procurementSelectOptions(),/询价-电子标/);
+ w.close();
+});

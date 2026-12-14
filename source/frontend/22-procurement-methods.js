@@ -19,11 +19,22 @@ function procurementDisplayName(m,catalog=procurementCatalog()){const same=catal
 function procurementMethodLabel(m){return procurementDisplayName(m)+(m.enabled?'':' · 已停用');}
 function procurementProjectKey(p){return p?.procurement?.method_id||`legacy:${p?.method||''}`;}
 function isElectronicTender(p){return p?.procurement?.electronic_tender===true;}
-function procurementProjectLabel(p){return isElectronicTender(p)?'公开招标-电子标':p?.method||p?.procurement?.name_snapshot||'未设置';}
+const electronicTenderMethods=new Set(['公开招标','邀请招标','竞争性谈判','询价','单一来源','竞争性磋商','其他']);
+function procurementProjectLabel(p){
+    const name=p?.procurement?.name_snapshot||p?.method||'未设置';
+    return isElectronicTender(p)&&!name.endsWith('-电子标')?name+'-电子标':name;
+}
 function procurementSelectOptions(project=null,purpose='create'){
     const current=project?.procurement?.method_id;
-    let rows=procurementMethodOptions({purpose,project});
-    return (!current&&project?`<option value="">${escHtml(project.method||'未设置')}（保留历史）</option>`:`<option value="">${rows.length?'请选择采购方式':'请先创建或启用采购方式'}</option>`)+rows.map(m=>`<option value="${escHtml(m.id)}" ${m.id===current&&!isElectronicTender(project)?'selected':''}>${escHtml(procurementMethodLabel(m))}</option>${['create','change'].includes(purpose)&&(m.builtin_kind==='公开招标'||m.name==='公开招标')?`<option value="electronic:${escHtml(m.id)}" ${m.id===current&&isElectronicTender(project)?'selected':''}>${escHtml(procurementDisplayName(m)+'-电子标'+(m.enabled?'':' · 已停用'))}</option>`:''}`).join('');
+    const rows=procurementMethodOptions({purpose,project});
+    const placeholder=!current&&project?escHtml(project.method||'未设置')+'（保留历史）':rows.length?'请选择采购方式':'请先创建或启用采购方式';
+    return '<option value="">'+placeholder+'</option>'+rows.map(m=>{
+        const selected=m.id===current, electronic=selected&&isElectronicTender(project);
+        const normal='<option value="'+escHtml(m.id)+'" '+(selected&&!electronic?'selected':'')+'>'+escHtml(procurementMethodLabel(m))+'</option>';
+        if(!['create','change'].includes(purpose)||(!electronic&&!electronicTenderMethods.has(m.builtin_kind||m.name)))return normal;
+        const label=procurementDisplayName(m)+'-电子标'+(m.enabled?'':' · 已停用');
+        return normal+'<option value="electronic:'+escHtml(m.id)+'" '+(electronic?'selected':'')+'>'+escHtml(label)+'</option>';
+    }).join('');
 }
 function procurementSelectionPayload(id,project=null){if(String(id).startsWith('electronic:'))return {procurement_method_id:String(id).slice(11),electronic_tender:true};return id?{procurement_method_id:id,...(project?{electronic_tender:false}:{})}:{...(project?{method:project.method}:{procurement_method_id:''})};}
 function procurementReorderedIds(catalog,visible,id,delta){const ids=catalog.methods.map(m=>m.id);const at=visible.indexOf(id),next=at+delta;if(at<0||next<0||next>=visible.length)return ids;const a=ids.indexOf(id),b=ids.indexOf(visible[next]);[ids[a],ids[b]]=[ids[b],ids[a]];return ids;}
@@ -206,7 +217,7 @@ async function saveProcurementMethodForm(){
         return false;
     }finally{form.saving=false;if(isProcurementFormActive(form))status.hidden=!form.needsRefresh;}
 }
-function syncNewProjectMethod(){const select=document.getElementById('npMethod'),host=document.getElementById('npFlowPreview');if(!select||!host)return;const m=procurementCatalog().methods.find(m=>m.id===procurementSelectionPayload(select.value).procurement_method_id);host.textContent=m?`${m.template_mode==='common'?'通用':'独立'}流程：${(m.template_mode==='independent'?m.stages:procurementCatalog().common_stages).map(s=>s.name).join(' → ')}`:'请先选择已启用的采购方式，可在系统设置中自行新增。';}
+function syncNewProjectMethod(){const select=document.getElementById('npMethod'),host=document.getElementById('npFlowPreview');if(!select||!host)return;const selection=procurementSelectionPayload(select.value);const m=procurementCatalog().methods.find(m=>m.id===selection.procurement_method_id);host.textContent=m?(selection.electronic_tender?'交易中心电子标，报名截止后确认有效性，开标解密后登记供应商和报价。':'')+`${m.template_mode==='common'?'通用':'独立'}流程：${(m.template_mode==='independent'?m.stages:procurementCatalog().common_stages).map(s=>s.name).join(' → ')}`:'请先选择已启用的采购方式，可在系统设置中自行新增。';}
 function isOnlineProcurementProject(p){return p?.procurement?.builtin_kind==='网上竞价'||p?.online_bidding_enabled===true||(p?.stages||[]).some(s=>!s.template_removed&&(s.modules||[]).includes('online_bidding'))||(!p?.procurement&&p?.method==='网上竞价');}
 
 function focusProcurementStage(id){const form=procurementForm;if(!form)return;const independent=document.getElementById('pmTemplateMode').value==='independent';if(form.stageState.rows.some(s=>s.id===id))form.stageState.selectedId=id;if(independent){selectStageEditorStage('method',id);stageEditorHost('method')?.querySelector('[data-flow-select][aria-pressed="true"]')?.scrollIntoView?.({block:'nearest'});}else{const row=[...document.querySelectorAll('.procurement-common-preview li')].find(e=>e.dataset.commonStage===id);row?.setAttribute('aria-current','step');row?.scrollIntoView?.({block:'nearest'});row?.focus();}}

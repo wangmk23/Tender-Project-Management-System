@@ -5411,7 +5411,7 @@ async function saveProjectInfo({syncMethodFlow = false} = {}) {
         const methodChanged = data.procurement_method_id && data.procurement_method_id !== p.procurement?.method_id;
         const electronicChanged=typeof data.electronic_tender==='boolean'&&data.electronic_tender!==isElectronicTender(p);
         if(electronicChanged&&!methodChanged&&!syncMethodFlow){
-            const target=data.electronic_tender?'公开招标-电子标':'公开招标';
+            const target=document.getElementById('infoMethod').selectedOptions[0].textContent;
             if(!await confirmDialog('更改为'+target,(data.electronic_tender?'报名阶段改为截止后确认报名有效性，开标解密后登记供应商和报价。':'报名阶段恢复原供应商登记方式。')+'已有供应商、报价、附件、保证金和阶段完成记录保留，本次不替换阶段流程。确认更改？'))return false;
             if(!isCurrent())throw new Error('页面或草稿已变化，请重新核对后保存。');
         }
@@ -6720,7 +6720,7 @@ function showNewProjectModal() {
         <div class="form-group"><label for="npMethod">采购方式 *</label>
             <select id="npMethod" required aria-describedby="npMethodError" onchange="this.removeAttribute('aria-invalid');document.getElementById('npMethodError').hidden=true;syncNewProjectMethod()">${procurementSelectOptions()}</select><span id="npMethodError" role="alert" hidden>请选择采购方式</span>
         </div>
-        <div id="npFlowPreview" class="procurement-flow-preview">选择你配置的采购方式，可在系统设置的项目流程中自行新增。</div>
+        <div id="npFlowPreview" aria-live="polite" class="procurement-flow-preview">选择你配置的采购方式，可在系统设置的项目流程中自行新增。</div>
         <div class="form-group new-project-full"><label for="npPurchaser">采购人</label><input id="npPurchaser" placeholder="采购人名称"></div>
         </div>
         <section class="new-project-guarantee">
@@ -14859,11 +14859,22 @@ function procurementDisplayName(m,catalog=procurementCatalog()){const same=catal
 function procurementMethodLabel(m){return procurementDisplayName(m)+(m.enabled?'':' · 已停用');}
 function procurementProjectKey(p){return p?.procurement?.method_id||`legacy:${p?.method||''}`;}
 function isElectronicTender(p){return p?.procurement?.electronic_tender===true;}
-function procurementProjectLabel(p){return isElectronicTender(p)?'公开招标-电子标':p?.method||p?.procurement?.name_snapshot||'未设置';}
+const electronicTenderMethods=new Set(['公开招标','邀请招标','竞争性谈判','询价','单一来源','竞争性磋商','其他']);
+function procurementProjectLabel(p){
+    const name=p?.procurement?.name_snapshot||p?.method||'未设置';
+    return isElectronicTender(p)&&!name.endsWith('-电子标')?name+'-电子标':name;
+}
 function procurementSelectOptions(project=null,purpose='create'){
     const current=project?.procurement?.method_id;
-    let rows=procurementMethodOptions({purpose,project});
-    return (!current&&project?`<option value="">${escHtml(project.method||'未设置')}（保留历史）</option>`:`<option value="">${rows.length?'请选择采购方式':'请先创建或启用采购方式'}</option>`)+rows.map(m=>`<option value="${escHtml(m.id)}" ${m.id===current&&!isElectronicTender(project)?'selected':''}>${escHtml(procurementMethodLabel(m))}</option>${['create','change'].includes(purpose)&&(m.builtin_kind==='公开招标'||m.name==='公开招标')?`<option value="electronic:${escHtml(m.id)}" ${m.id===current&&isElectronicTender(project)?'selected':''}>${escHtml(procurementDisplayName(m)+'-电子标'+(m.enabled?'':' · 已停用'))}</option>`:''}`).join('');
+    const rows=procurementMethodOptions({purpose,project});
+    const placeholder=!current&&project?escHtml(project.method||'未设置')+'（保留历史）':rows.length?'请选择采购方式':'请先创建或启用采购方式';
+    return '<option value="">'+placeholder+'</option>'+rows.map(m=>{
+        const selected=m.id===current, electronic=selected&&isElectronicTender(project);
+        const normal='<option value="'+escHtml(m.id)+'" '+(selected&&!electronic?'selected':'')+'>'+escHtml(procurementMethodLabel(m))+'</option>';
+        if(!['create','change'].includes(purpose)||(!electronic&&!electronicTenderMethods.has(m.builtin_kind||m.name)))return normal;
+        const label=procurementDisplayName(m)+'-电子标'+(m.enabled?'':' · 已停用');
+        return normal+'<option value="electronic:'+escHtml(m.id)+'" '+(electronic?'selected':'')+'>'+escHtml(label)+'</option>';
+    }).join('');
 }
 function procurementSelectionPayload(id,project=null){if(String(id).startsWith('electronic:'))return {procurement_method_id:String(id).slice(11),electronic_tender:true};return id?{procurement_method_id:id,...(project?{electronic_tender:false}:{})}:{...(project?{method:project.method}:{procurement_method_id:''})};}
 function procurementReorderedIds(catalog,visible,id,delta){const ids=catalog.methods.map(m=>m.id);const at=visible.indexOf(id),next=at+delta;if(at<0||next<0||next>=visible.length)return ids;const a=ids.indexOf(id),b=ids.indexOf(visible[next]);[ids[a],ids[b]]=[ids[b],ids[a]];return ids;}
@@ -15046,7 +15057,7 @@ async function saveProcurementMethodForm(){
         return false;
     }finally{form.saving=false;if(isProcurementFormActive(form))status.hidden=!form.needsRefresh;}
 }
-function syncNewProjectMethod(){const select=document.getElementById('npMethod'),host=document.getElementById('npFlowPreview');if(!select||!host)return;const m=procurementCatalog().methods.find(m=>m.id===procurementSelectionPayload(select.value).procurement_method_id);host.textContent=m?`${m.template_mode==='common'?'通用':'独立'}流程：${(m.template_mode==='independent'?m.stages:procurementCatalog().common_stages).map(s=>s.name).join(' → ')}`:'请先选择已启用的采购方式，可在系统设置中自行新增。';}
+function syncNewProjectMethod(){const select=document.getElementById('npMethod'),host=document.getElementById('npFlowPreview');if(!select||!host)return;const selection=procurementSelectionPayload(select.value);const m=procurementCatalog().methods.find(m=>m.id===selection.procurement_method_id);host.textContent=m?(selection.electronic_tender?'交易中心电子标，报名截止后确认有效性，开标解密后登记供应商和报价。':'')+`${m.template_mode==='common'?'通用':'独立'}流程：${(m.template_mode==='independent'?m.stages:procurementCatalog().common_stages).map(s=>s.name).join(' → ')}`:'请先选择已启用的采购方式，可在系统设置中自行新增。';}
 function isOnlineProcurementProject(p){return p?.procurement?.builtin_kind==='网上竞价'||p?.online_bidding_enabled===true||(p?.stages||[]).some(s=>!s.template_removed&&(s.modules||[]).includes('online_bidding'))||(!p?.procurement&&p?.method==='网上竞价');}
 
 function focusProcurementStage(id){const form=procurementForm;if(!form)return;const independent=document.getElementById('pmTemplateMode').value==='independent';if(form.stageState.rows.some(s=>s.id===id))form.stageState.selectedId=id;if(independent){selectStageEditorStage('method',id);stageEditorHost('method')?.querySelector('[data-flow-select][aria-pressed="true"]')?.scrollIntoView?.({block:'nearest'});}else{const row=[...document.querySelectorAll('.procurement-common-preview li')].find(e=>e.dataset.commonStage===id);row?.setAttribute('aria-current','step');row?.scrollIntoView?.({block:'nearest'});row?.focus();}}
@@ -15979,7 +15990,7 @@ async function localFilesClick(event) {
         }
     } finally {v.busy=false; if(localFilesActive(context))renderLocalProjectFiles();}
 }
-// ── Electronic public tender: cutoff counts, then original opening roster and quotes ──
+// ── Trading center electronic tender: cutoff counts, then original opening roster and quotes ──
 let electronicCutoffTimer=null;
 const electronicRequests=new Map();
 const electronicDrafts=new Map();
@@ -15996,15 +16007,18 @@ function renderElectronicRegistration(p){
     const rows=scopes.map(l=>{
         const key=l.id??'';
         const saved=(e.results||[]).find(x=>x.lot_id===(l.id??null))?.meets_minimum;
+        const rule=(e.minimums||[]).find(x=>x.lot_id===(l.id??null));
+        const minimum=rule?rule.minimum:e.minimum;
+        const hint=Number.isInteger(minimum)?'（配置最低 '+minimum+' 家）':minimum===null?'（不固定最低家数，按平台结果确认）':'';
         const previous=saved==null?'':String(saved);
         const selected=draft?.values[key]??previous;
-        return `<div class="form-group"><label for="electronicResult${key}">${escHtml([l.lot_number,l.lot_name||'整体项目'].filter(Boolean).join(' '))} · 报名有效性</label>
+        return `<div class="form-group"><label for="electronicResult${key}">${escHtml([l.lot_number,l.lot_name||'整体项目'].filter(Boolean).join(' '))} · 报名有效性${hint}</label>
             <select id="electronicResult${key}" data-electronic-count="${key}" data-saved-value="${previous}" data-account-permission="edit_projects" ${ready?'':'disabled'}>
             <option value="" ${selected===''?'selected':''}>待确认</option>
-            <option value="true" ${selected==='true'?'selected':''}>有效（达到最低参与要求）</option>
-            <option value="false" ${selected==='false'?'selected':''}>无效（未达到最低参与要求）</option></select></div>`;
+            <option value="true" ${selected==='true'?'selected':''}>${minimum===null?'有效':'有效（达到最低参与要求）'}</option>
+            <option value="false" ${selected==='false'?'selected':''}>${minimum===null?'无效':'无效（未达到最低参与要求）'}</option></select></div>`;
     }).join('');
-    return `<section class="biz-sec electronic-tender-section" data-electronic-registration="${Number(p.id)}"><div class="biz-bar"><span>报名有效性</span></div><div class="biz-body"><p data-electronic-cutoff>报名截止（北京时间）：${escHtml(electronicCutoffLabel(e))}</p><p data-electronic-availability>${ready?'请按平台结果确认是否达到最低供应商参与要求。':'报名截止后核对平台结果。'}</p>${rows}<div data-electronic-error role="alert" hidden></div><button type="button" class="btn btn-primary" data-electronic-count-save data-account-permission="edit_projects" ${ready?'':'hidden disabled'} onclick="saveElectronicRegistration()">确认结果并完成报名阶段</button></div></section>`;
+    return `<section class="biz-sec electronic-tender-section" data-electronic-registration="${Number(p.id)}"><div class="biz-bar"><span>报名有效性</span></div><div class="biz-body"><p data-electronic-cutoff>报名截止（北京时间）：${escHtml(electronicCutoffLabel(e))}</p><p data-electronic-availability>${ready?'请按平台结果确认报名是否有效。':'报名截止后核对平台结果。'}</p>${rows}<div data-electronic-error role="alert" hidden></div><button type="button" class="btn btn-primary" data-electronic-count-save data-account-permission="edit_projects" ${ready?'':'hidden disabled'} onclick="saveElectronicRegistration()">确认结果并完成报名阶段</button></div></section>`;
 }
 function renderElectronicOpening(p){
     const e=p.electronic_tender||{},quotes=e.quotes||{},draft=electronicDrafts.get(`${p.id}:opening`);
@@ -16016,7 +16030,7 @@ function renderElectronicOpening(p){
         return `<div class="electronic-quote-row"><div><strong>${escHtml(r.company_name)}</strong><div class="tg-muted">${escHtml(r.lot_number||'整体项目')}</div>${inactive?'':`<button type="button" class="btn btn-sm btn-secondary" data-account-permission="edit_projects" onclick="showRegistrationForm(${Number(r.id)})">编辑公司信息</button>`}</div>${amount}</div>`;
     }).join('');
     const editable=(p.registrations||[]).some(r=>!closed.has(r.lot_id));
-    return `<section class="biz-sec electronic-tender-section" data-electronic-opening="${Number(p.id)}"><div class="biz-bar"><span>解密供应商与报价</span><div class="tg-actions"><button type="button" class="btn btn-sm" data-account-permission="edit_projects" onclick="showRegistrationImportDialog()">导入供应商</button><button type="button" class="btn btn-primary btn-sm" data-account-permission="edit_projects" onclick="showRegistrationForm()">登记供应商</button></div></div><div class="biz-body"><p class="tg-muted">在省网解密后，使用原供应商表单登记公司资料并填写报价，再核对下方实际参与及有效性。报价不自动确定中标人。</p>${rows||'<div class="biz-none">请登记解密后取得的具体供应商信息。</div>'}<div data-electronic-error role="alert" hidden></div>${editable?'<button type="button" class="btn btn-primary btn-sm" data-account-permission="edit_projects" onclick="saveElectronicQuotes()">保存报价</button>':''}</div></section>`;
+    return `<section class="biz-sec electronic-tender-section" data-electronic-opening="${Number(p.id)}"><div class="biz-bar"><span>解密供应商与报价</span><div class="tg-actions"><button type="button" class="btn btn-sm" data-account-permission="edit_projects" onclick="showRegistrationImportDialog()">导入供应商</button><button type="button" class="btn btn-primary btn-sm" data-account-permission="edit_projects" onclick="showRegistrationForm()">登记供应商</button></div></div><div class="biz-body"><p class="tg-muted">在交易平台解密后，登记供应商资料并填写报价，再核对下方实际参与及有效性。报价不自动确定中标人。</p>${rows||'<div class="biz-none">请登记解密后取得的具体供应商信息。</div>'}<div data-electronic-error role="alert" hidden></div>${editable?'<button type="button" class="btn btn-primary btn-sm" data-account-permission="edit_projects" onclick="saveElectronicQuotes()">保存报价</button>':''}</div></section>`;
 }
 
 function electronicError(message,error=null,kind=null){const node=document.querySelector('#slideBody [data-electronic-error]');if(node){node.hidden=false;node.className='settings-note warning';node.textContent=message;node.tabIndex=-1;node.focus({preventScroll:true});node.scrollIntoView?.({block:'nearest'});if(error?.status===409&&kind){const b=document.createElement('button');b.type='button';b.className='btn btn-secondary btn-sm';b.textContent='重新读取并核对草稿';const pid=currentProject.id;b.onclick=()=>reviewElectronicDraft(pid,kind);node.append(document.createElement('br'),b);}}else toast(message,'error');}
@@ -16046,7 +16060,7 @@ async function saveElectronicRegistration(){
     }
     const shortages=results.filter(x=>!x.meets_minimum);
     const labels=shortages.map(x=>(p.lots||[]).find(l=>l.id===x.lot_id)?.lot_number||'整体项目');
-    if(shortages.length&&!await confirmDialog('未达到最低参与要求，确认流标',labels.join('、')+' 将标记为流标。'))return false;
+    if(shortages.length&&!await confirmDialog('报名无效，确认流标',labels.join('、')+' 将标记为流标。'))return false;
     if(currentProject?.id!==p.id||!host.isConnected)return false;
     saveElectronicRegistration.pending=true;captureElectronicDrafts();const e=host.electronicState||p.electronic_tender;const fields=[...host.querySelectorAll('[data-electronic-count]')];fields.forEach(el=>el.disabled=true);
     try{

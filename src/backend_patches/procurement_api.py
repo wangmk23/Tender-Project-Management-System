@@ -182,6 +182,11 @@ def update_project(models, pid):
                     # Flow-only reconciliation must not silently adopt newer
                     # quantity/exception policies from the shared method catalog.
                     if method_changed:
+                        # A different method needs a fresh platform decision. Keep quotes
+                        # and the original registration data available for review.
+                        catalog._sql(db, '''UPDATE electronic_tender_ledgers
+                            SET cutoff_snapshot=NULL,revision=revision+1
+                            WHERE project_id=:pid AND cutoff_snapshot IS NOT NULL''', {'pid':pid})
                         catalog.bind_project(db, project, method)
                         project.method = method['name']
                     if next_online:
@@ -271,6 +276,7 @@ def register(app, database, models):
     with app.app_context():
         try:
             catalog.migrate_legacy(database, models['load_app_settings'](), models.get('STAGES', []))
+            catalog.install_center_methods(database)
             quantity.ensure_schema(database)
             database.session.commit()
         except Exception:
@@ -478,7 +484,7 @@ def register(app, database, models):
                 if snap and snap['method_id'] in current:
                     method = current[snap['method_id']]
                     row['procurement'] = {**snap, 'current_name':method['name'], 'current_enabled':method['enabled']}
-                    if snap.get('electronic_tender'):row['method']='公开招标-电子标'
+                    row['method'] = catalog.project_method_label(snap, row.get('method', method['name']))
                 row.update(catalog.enrich_project_timeline(database, row, end_dates))
         elif request.path.startswith('/api/projects/') and request.path.removeprefix('/api/projects/').isdigit() and isinstance(value, dict) and 'id' in value:
             project = database.session.get(models['Project'], value['id'])

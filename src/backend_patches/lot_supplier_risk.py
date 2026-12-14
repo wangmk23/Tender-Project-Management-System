@@ -456,7 +456,7 @@ def _prefetched_quantity_rule(prefetched: dict, project_id: int, lot_id, control
     return result
 
 
-def _prefetched_electronic_meets(prefetched: dict, project, lot_id):
+def _prefetched_electronic_meets(prefetched: dict, project, lot_id, minimum):
     from datetime import timedelta, timezone
     row = prefetched.get("electronic_ledgers_by_pid", {}).get(int(project.id)) or {
         "counts_json": "[]",
@@ -514,9 +514,9 @@ def _prefetched_electronic_meets(prefetched: dict, project, lot_id):
     except (ValueError, TypeError):
         counts = []
     entry = next((x for x in counts if isinstance(x, dict) and x.get("lot_id") == lot_id), {})
-    meets = entry.get("meets_minimum")
-    if type(entry.get("count")) is int:
-        meets = entry["count"] >= 3
+    if __package__:from . import electronic_tender
+    else:import electronic_tender
+    meets = electronic_tender.confirmed_result(entry, minimum)
     confirmed = valid and type(meets) is bool
     return meets if confirmed else None
 
@@ -669,13 +669,13 @@ def build_project_snapshot(database, project, now, settings, *, prefetched=None)
             if is_elec:
                 electronic_count = True
                 if prefetched is not None and "electronic_ledgers_by_pid" in prefetched:
-                    meets = _prefetched_electronic_meets(prefetched, project, lot_id)
+                    meets = _prefetched_electronic_meets(prefetched, project, lot_id, required)
                 else:
                     if __package__: from . import electronic_tender
                     else: import electronic_tender
                     meets = electronic_tender.observation(database, project, lot_id)['meets_minimum']
                 count = None
-                required, source = 3, 'electronic_registration'
+                source = 'electronic_registration'
         stored_status = getattr(control, "status", "active") if control else "active"
         missing = max(0, required - count) if required is not None and count is not None else None
         status = "liubiao" if stored_status == "liubiao" else "pending_count" if electronic_count and meets is None else "warning" if warning_window and missing else "active"

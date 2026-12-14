@@ -235,7 +235,7 @@ def run_scheduled_backup_if_due(ctx_or_now: Any = None, now: Any = None, job: st
         catalog=getattr(ctx.get('app'),'extensions',{}).get('procurement_catalog',{})
         database=catalog.get('db') if isinstance(catalog,dict) else None
         if database is None:
-            return getattr(project,'method','')=='公开招标-电子标'
+            return str(getattr(project,'method','')).endswith('-电子标')
         if __package__:from . import electronic_tender
         else:import electronic_tender
         return electronic_tender.enabled(database,project.id)

@@ -2,7 +2,7 @@ import marshal
 import types
 import unittest
 from unittest.mock import Mock, patch
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from tools import build_public
 
 
@@ -19,7 +19,8 @@ class PublicReleaseTests(unittest.TestCase):
             self.assertEqual(replacements,{'templates\\license.html':templates/'license.html'})
 
     def test_sanitize_nested_core_brand_defaults_and_paths(self):
-        code = compile("password = 'hd123456'\nbrand = '旧机构'\ndef nested():\n return ('OLDP-2026-', 'hd-project-manager')", 'C:/Users/private-user/private/app.py', 'exec')
+        profile = PureWindowsPath('C:/', 'Users', 'private-user', 'private', 'app.py')
+        code = compile("password = 'hd123456'\nbrand = '旧机构'\ndef nested():\n return ('OLDP-2026-', 'hd-project-manager')", profile.as_posix(), 'exec')
         with patch.dict(build_public.REPLACEMENTS, {'旧机构': '采购项目管理系统', 'OLDP': 'PRJ'}):
             sanitized = build_public.sanitize_code(code, first_party=True)
         scope = {}

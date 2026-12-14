@@ -654,12 +654,18 @@ def compute_dashboard_summary(
                 except Exception:
                     continue
                 if isinstance(snap, dict):
-                    mname = str(snap.get("method_name") or "").strip()
+                    mname = str(snap.get("name_snapshot") or snap.get("method_name") or "").strip()
+                    if snap.get("electronic_tender"):
+                        if __package__:from . import procurement_catalog
+                        else:import procurement_catalog
+                        mname = procurement_catalog.project_method_label(snap, proj["method"])
                     if mname:
                         proj["method_label"] = mname
                         proj["procurement"] = {
                             "method_id": snap.get("method_id") or "",
                             "method_name": mname,
+                            "name_snapshot": snap.get("name_snapshot") or proj["method"],
+                            "electronic_tender": bool(snap.get("electronic_tender")),
                             "builtin_kind": snap.get("builtin_kind") or proj["method"],
                         }
         except Exception:
@@ -766,7 +772,7 @@ def compute_dashboard_summary(
                 "number": proj["number"],
                 "name": proj["name"],
                 "purchaser": proj["purchaser"],
-                "method": proj["method"],
+                "method": mlabel,
                 "year": proj["year"],
                 "progress": progress,
                 "is_terminated": False,

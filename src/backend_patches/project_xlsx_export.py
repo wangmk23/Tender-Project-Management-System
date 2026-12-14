@@ -342,7 +342,7 @@ def api_export(ctx: Any = None):
         headers += ['采购方式标识','适用制度'];widths += [36,38]
         for values,scope in zip(rows,row_scopes):
             snap=lot_snapshots.get(scope[1]) or snapshots.get(scope[0],{})
-            values[4]=snap.get('name_snapshot',values[4])
+            values[4]=catalog.project_method_label(snap, snap.get('name_snapshot',values[4]))
             values += [snap.get('method_id',''),catalog.REGIMES.get(snap.get('regime'),'待确认制度')]
 
     def cell_ref(column, row):

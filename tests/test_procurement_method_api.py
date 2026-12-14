@@ -175,7 +175,8 @@ class ProcurementMethodApiTests(unittest.TestCase):
     def test_custom_catalog_does_not_install_national_presets(self):
         cat=self.catalog()
         self.assertEqual(cat['management_mode'],'custom')
-        self.assertEqual(len(cat['methods']),8)
+        self.assertEqual(len(cat['methods']),10)
+        self.assertEqual({m['name'] for m in cat['methods']},set(c.LEGACY_MINIMUMS)|{'询价','其他'})
         self.assertTrue(all(m['user_owned'] for m in cat['methods']))
         self.assertNotIn('regime_enabled',cat)
         self.assertEqual(self.client.patch('/api/procurement-regimes/enterprise',json=dict(enabled=False),headers=self.headers).status_code,404)

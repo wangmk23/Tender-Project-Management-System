@@ -432,13 +432,44 @@ def project_snapshot(database, project_id):
     return {**json.loads(row[0]), 'workflow_revision': row[1]} if row else None
 
 
+def project_method_label(snapshot, fallback):
+    if not snapshot or not snapshot.get('electronic_tender'):
+        return fallback
+    name = snapshot.get('name_snapshot') or fallback
+    return name if name.endswith('-电子标') else name + '-电子标'
+
+
+def install_center_methods(database):
+    # Keep the eight-method legacy settings schema intact. Never recreate a
+    # method removed by an administrator after this one-time catalog upgrade.
+    _lock(database)
+    action = 'center_methods_v1'
+    if _sql(database, 'SELECT 1 FROM procurement_config_audit WHERE action=:a', {'a':action}).first():
+        return
+    methods = load_catalog(database)['methods']
+    existing = {m['name'] for m in methods if m['user_owned'] or not m['regime']}
+    position = max((m['position'] for m in methods), default=-1) + 1
+    added = []
+    for name, minimum in [('询价', 3), ('其他', None)]:
+        if name in existing or len(methods) + len(added) >= 200:
+            continue
+        _insert(database, dict(id=uuid.uuid4().hex, name=name, regime=None, notes='', enabled=True,
+            position=position+len(added), revision=1, builtin_kind=None,
+            quantity_rule=dict(mode='fixed' if minimum else 'unfixed', minimum=minimum),
+            exceptions=[], template_mode='common', stages=[]))
+        added.append(name)
+    if added:
+        _bump(database)
+    _audit(database,action,'catalog',dict(added=added),'migration')
+
+
 def enrich_project(database, project, payload):
     result = dict(payload)
     snapshot = project_snapshot(database, project.id)
     if snapshot:
         current = get_method(database, snapshot['method_id'])
         result['procurement'] = {**snapshot, 'current_name': current['name'], 'current_enabled': current['enabled']}
-        if snapshot.get('electronic_tender'):result['method']='公开招标-电子标'
+        result['method'] = project_method_label(snapshot, result.get('method', current['name']))
     return result
 
 

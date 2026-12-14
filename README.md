@@ -2,23 +2,23 @@
 
 给招标代理机构和内部采购团队的 Windows 桌面工具。打开一个采购包，就能查看当前阶段、经办待办和供应商参与情况，继续跟进保证金退还与资料归档。
 
-**[下载 v5.10.11 Windows 完整包](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.11-public/procurement-project-manager-v5.10.11-public-windows.zip)** · [最新稳定发行](https://github.com/wangmk23/Tender-Project-Management-System/releases/latest) · [首次部署与授权](docs/usage.md) · [功能文档](docs/README.md)
+**[下载 v5.10.19 Windows 完整包](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.19-public/procurement-project-manager-v5.10.19-public-windows.zip)** · [最新稳定发行](https://github.com/wangmk23/Tender-Project-Management-System/releases/latest) · [首次部署与授权](docs/usage.md) · [功能文档](docs/README.md)
 
 ![招标项目管理系统宣传图。左侧是采购经办场景，右侧为使用演示数据的项目工作区。](docs/showcase/cover.png)
 
 ## 下载与使用
 
-当前发布：**[v5.10.11 桌面公开版](https://github.com/wangmk23/Tender-Project-Management-System/releases/tag/v5.10.11-public)**。首次使用建议下载完整包，包含系统、两种授权工具与中文使用说明；授权工具任选其一。
+当前发布：**[v5.10.19 桌面公开版](https://github.com/wangmk23/Tender-Project-Management-System/releases/tag/v5.10.19-public)**。首次使用建议下载完整包，包含系统、两种授权工具与中文使用说明；授权工具任选其一。
 
 | 下载 | 用途 |
 | --- | --- |
-| [Windows 完整包](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.11-public/procurement-project-manager-v5.10.11-public-windows.zip) | 首次部署，解压后先阅读根目录的 `使用说明.txt` |
-| [系统程序](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.11-public/procurement-project-manager.exe) | 已初始化的公开版部署更新系统程序 |
-| [自由运用版授权工具](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.11-public/license-issuer.exe) · [绑定磁盘版授权工具](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.11-public/license-bound.exe) | 初始化自己的密钥并签发许可证，[了解区别与步骤](docs/usage.md#授权工具界面) |
-| [SHA-256 校验文件](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.11-public/SHA256SUMS) | 核对下载文件的完整性 |
+| [Windows 完整包](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.19-public/procurement-project-manager-v5.10.19-public-windows.zip) | 首次部署，解压后先阅读根目录的 `使用说明.txt` |
+| [系统程序](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.19-public/procurement-project-manager.exe) | 已初始化的公开版部署更新系统程序 |
+| [自由运用版授权工具](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.19-public/license-issuer.exe) · [绑定磁盘版授权工具](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.19-public/license-bound.exe) | 初始化自己的密钥并签发许可证，[了解区别与步骤](docs/usage.md#授权工具界面) |
+| [SHA-256 校验文件](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.19-public/SHA256SUMS) | 核对下载文件的完整性 |
 
 1. 解压完整包，在授权工具中初始化自己的密钥，设置至少 10 位的私钥密码，并签发本机许可证。
-2. 启动系统。v5.10.11 桌面公开版首次在空目录启用时，用 `admin` / `123456` 登录并立即修改密码。已有账号的部署沿用原账号和密码。
+2. 启动系统。v5.10.19 桌面公开版首次在空目录启用时，用 `admin` / `123456` 登录并立即修改密码。已有账号的部署沿用原账号和密码。
 3. 在“项目流程”自行新增或维护采购方式、数量规则和默认流程，再创建项目。原有方式无需分配制度；数量默认值不直接等同于法定最低数量。
 
 **如果你看到「创建管理员」页面**，请按提示自设账号和密码（至少 12 位）。v5.9.2 纯源码公开版使用这个流程。两版的数据目录和授权方式不同，迁移前请备份并在副本上验证。
@@ -58,12 +58,12 @@
 
 竞价功能用于登记外部平台的报价及结果；实际报名、报价交易与评审在相应业务平台完成。保证金功能记录缴退与处理期限，银行转账仍需实际办理后登记。
 
-## v5.10.11 更新
+## v5.10.19 更新
 
-- 开标地点可以直接填“公司”，也可以填写完整地址。保存后，项目看板和日历月格都会显示地点，选中日期可查看长地址全称。
-- 待办卡片的开标计划时间只显示一次。已完成的开标可同时查看计划和实际完成时间。
+- 交易中心电子标新增邀请招标、竞争性谈判、询价、单一来源、竞争性磋商和其他六种方式。在新建项目或项目信息中选择带“电子标”的方式即可使用。
+- 沿用所选方式的阶段流程。报名截止后按平台结果确认项目或各采购包的报名有效性，开标解密后再登记供应商、报价和实际参与情况。
 
-详细变化见[发布说明](https://github.com/wangmk23/Tender-Project-Management-System/releases/tag/v5.10.11-public)。
+详细变化见[发布说明](https://github.com/wangmk23/Tender-Project-Management-System/releases/tag/v5.10.19-public)。
 
 ## 文档与反馈
 
