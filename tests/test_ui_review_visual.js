@@ -153,3 +153,29 @@ test('reviewed visual paths remain readable, usable and compact in four themes a
         assert.equal(failures.length,0,`${failures.length} visual criteria failed; see visual-metrics.json for measured values`);
     }finally{await browser.close();}
 });
+
+test('phone workspace keeps the attachment tab and counter in view across all themes', async t => {
+    const browser = await chromium.launch({headless:true});
+    t.after(() => browser.close());
+    const page = await browser.newPage({offline:true,reducedMotion:'reduce'});
+    const tabs = html.match(/<div class="project-tabs"[^>]*>[\s\S]*?<\/div>/)[0];
+    await page.setContent('<main class="main" id="main"><div class="view active" id="view-project">' + tabs + '</div></main>');
+    await page.addStyleTag({content:styles});
+    await page.evaluate(() => {
+        document.body.className = 'mobile-full-workspace';
+        const badge = document.querySelector('#attachmentBadge');
+        badge.textContent = '108';
+        badge.style.display = 'inline-flex';
+    });
+    for (const width of [320,360,390,430]) {
+        await page.setViewportSize({width,height:844});
+        for (const theme of ['default','green','blue','dark','enterprise','cobalt','teal','obsidian']) {
+            const actual = await page.evaluate(theme => {
+                document.documentElement.dataset.theme=theme;
+                const list=document.querySelector('#projectTabs');
+                return [list.clientWidth,list.scrollWidth,list.querySelectorAll('.tab').length];
+            },theme);
+            assert.ok(actual[0]>0 && actual[2]===5 && actual[1]<=actual[0]+1, theme+' '+width+' '+actual);
+        }
+    }
+});

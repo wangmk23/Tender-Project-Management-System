@@ -434,13 +434,19 @@
     body.mobile-full-workspace #view-project .topbar-left {
         padding-right:0; min-width:0; width:100%;
     }
-    body.mobile-full-workspace #view-project .topbar-left h2 {
+    body.mobile-full-workspace #projectTopbar #projectName {
         font-size:clamp(18px, 5vw, 22px); overflow-wrap:anywhere; text-wrap:pretty;
     }
-    body.mobile-full-workspace #view-project .project-topbar {padding-top:12px}
-    body.mobile-full-workspace #view-project .project-tabs .tab {
+    body.mobile-full-workspace #view-project #projectTopbar {padding-top:12px}
+    body.mobile-full-workspace #main #projectTabs {gap:0; width:100%; padding-inline:0}
+    body.mobile-full-workspace #main #projectTabs .tab .workspace-icon {margin:0; width:15px;height:15px}
+    body.mobile-full-workspace #main #projectTabs .tab {
         flex:1 0 auto; justify-content:center; min-width:44px; min-height:44px;
-        padding-inline:5px; gap:3px;
+        padding-inline:3px; gap:3px;
     }
     body.mobile-full-workspace #attachmentBadge {margin-inline:1px}
+}
+
+@media (max-width:359px) {
+    body.mobile-full-workspace #main #projectTabs .tab .workspace-icon {display:none}
 }

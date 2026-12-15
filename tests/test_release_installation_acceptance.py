@@ -8,10 +8,21 @@ from unittest.mock import patch
 import zipfile
 
 from tools.verify_authorization_release import release_assets
-from tools.verify_installation_release import digest, pinned_asset, restore_snapshot, snapshot, verify
+from tools.verify_installation_release import digest, pinned_asset, restore_snapshot, snapshot, upgrade_preserves_facts, verify
 
 
 class AcceptanceBoundaryTests(unittest.TestCase):
+    def test_legacy_upgrade_accepts_only_an_empty_new_engineering_view(self):
+        prior = {1: {'name': '原项目'}}
+        empty = {1: {'name': '原项目', 'engineering_lots': []}}
+        saved = {1: {'name': '原项目', 'engineering_lots': [{'lot_id': 3, 'pricing': 'rate'}]}}
+        self.assertTrue(upgrade_preserves_facts(prior, empty))
+        self.assertTrue(upgrade_preserves_facts(saved, saved))
+        self.assertFalse(upgrade_preserves_facts(prior, saved))
+        self.assertFalse(upgrade_preserves_facts(saved, empty))
+        self.assertFalse(upgrade_preserves_facts(empty, prior))
+        self.assertFalse(upgrade_preserves_facts(prior, {1: {'name': '其他', 'engineering_lots': []}}))
+
     def test_installation_hash_mismatch_never_starts_executable_and_writes_failure(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

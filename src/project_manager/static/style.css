@@ -4175,7 +4175,7 @@ body:has(#slidePanel.open, #modal.open) #toast {
 .enterprise-tasks th:nth-child(3) {width:25%}
 .enterprise-projects th:first-child {width:49%}
 .enterprise-table small {display:block;color:var(--text3);font-size:var(--ui-hint-size,12px);line-height:1.4;margin-top:2px}
-.enterprise-project-link {background:transparent;border:0;padding:2px 0;color:var(--text);font:inherit;font-weight:620;text-align:left;line-height:1.5;cursor:pointer;overflow-wrap:anywhere}
+.enterprise-project-link {min-height:28px;background:transparent;border:0;padding:2px 0;color:var(--text);font:inherit;font-weight:620;text-align:left;line-height:1.5;cursor:pointer;overflow-wrap:anywhere}
 .enterprise-project-link:hover {color:var(--primary);text-decoration:underline;text-underline-offset:3px}
 .enterprise-status {display:inline-flex;align-items:center;gap:5px;color:var(--text2);line-height:1.45}
 .enterprise-status::before {content:"";width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}
@@ -5663,15 +5663,21 @@ details[open].extra-states summary::after,details[open].method-controls summary:
     body.mobile-full-workspace #view-project .topbar-left {
         padding-right:0; min-width:0; width:100%;
     }
-    body.mobile-full-workspace #view-project .topbar-left h2 {
+    body.mobile-full-workspace #projectTopbar #projectName {
         font-size:clamp(18px, 5vw, 22px); overflow-wrap:anywhere; text-wrap:pretty;
     }
-    body.mobile-full-workspace #view-project .project-topbar {padding-top:12px}
-    body.mobile-full-workspace #view-project .project-tabs .tab {
+    body.mobile-full-workspace #view-project #projectTopbar {padding-top:12px}
+    body.mobile-full-workspace #main #projectTabs {gap:0; width:100%; padding-inline:0}
+    body.mobile-full-workspace #main #projectTabs .tab .workspace-icon {margin:0; width:15px;height:15px}
+    body.mobile-full-workspace #main #projectTabs .tab {
         flex:1 0 auto; justify-content:center; min-width:44px; min-height:44px;
-        padding-inline:5px; gap:3px;
+        padding-inline:3px; gap:3px;
     }
     body.mobile-full-workspace #attachmentBadge {margin-inline:1px}
+}
+
+@media (max-width:359px) {
+    body.mobile-full-workspace #main #projectTabs .tab .workspace-icon {display:none}
 }
 
 .engineering-stage-entry {

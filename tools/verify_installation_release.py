@@ -56,6 +56,17 @@ def business_facts(value):
     return value
 
 
+def upgrade_preserves_facts(before, after):
+    # The new read model adds an empty engineering scope list to old projects.
+    # Compare every other fact, and reject non-empty or changed engineering data.
+    expected = business_facts(before)
+    actual = business_facts(after)
+    for pid, project in expected.items():
+        if 'engineering_lots' in actual.get(pid, {}):
+            project.setdefault('engineering_lots', [])
+    return expected == actual
+
+
 @contextmanager
 def initial_password_and_enforced_license():
     original = subprocess.Popen
@@ -190,7 +201,7 @@ def verify(candidate, sha256, license_fixtures, baseline, baseline_sha256, outpu
                     upgraded.start()
                     after = {pid: upgraded.get_project(pid) for pid in ids}
                     check('upgraded process actually runs ' + expected_version, upgraded.request('GET', '/health')['version'] == expected_version)
-                    check('upgrade preserves all project and stage business facts', business_facts(before) == business_facts(after))
+                    check('upgrade preserves all project and stage business facts', upgrade_preserves_facts(before, after))
                     check('historical closed-project timeline remains unchanged', before[closed['id']]['project_timeline'] == after[closed['id']]['project_timeline'])
                     check('historical projects gain edit tokens', all(len(row.get('record_version', '')) == 64 for row in after.values()))
                     def download(client):
