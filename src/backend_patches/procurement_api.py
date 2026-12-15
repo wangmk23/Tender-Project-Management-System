@@ -283,10 +283,11 @@ def register(app, database, models):
             database.session.rollback()
             raise
     if __package__:
-        from . import special_results, special_result_files
+        from . import special_results, special_result_files, engineering_tender
     else:
-        import special_results, special_result_files
+        import special_results, special_result_files, engineering_tender
     electronic_tender.register(app,database,models,authorize)
+    engineering_tender.register(app, database, models, authorize)
     special_results.register(app, database, models, authorize)
     special_result_files.register(app, database, models, authorize)
     def referenced_registration(pid, rid):
@@ -306,6 +307,40 @@ def register(app, database, models):
     app.extensions['special_result_registration_used'] = referenced_registration
     app.extensions['special_result_lot_used'] = referenced_lot
     app.extensions['special_result_purge'] = purge_result_scopes
+
+    def engineering_registration_used(pid, rid):
+        catalog._lock(database)
+        return engineering_tender.referenced_registration(database, pid, rid)
+
+    def engineering_lot_used(pid, lid):
+        catalog._lock(database)
+        return engineering_tender.referenced_lot(database, pid, lid)
+
+    app.extensions['engineering_registration_used'] = engineering_registration_used
+    app.extensions['engineering_lot_used'] = engineering_lot_used
+    def purge_empty_lot(pid, lid):
+        catalog._lock(database)
+        engineering_tender.purge_empty_lot(database, pid, lid)
+        # Lot keys may be reused. Remove only this lot's decisions, in the
+        # deletion transaction, after checking references and retaining an audit.
+        params = dict(p=pid, l=lid)
+        row = electronic_tender.ledger(database, pid)
+        entries = json.loads(row['counts_json'])
+        removed = [e for e in entries if e.get('lot_id') == lid]
+        if removed:
+            catalog._audit(database, 'electronic_lot_removed', pid, removed, session['user_id'])
+        catalog._sql(database, """UPDATE electronic_tender_ledgers SET counts_json=:counts,
+            revision=revision+1 WHERE project_id=:p""",
+            dict(p=pid, counts=catalog._json([e for e in entries if e.get('lot_id') != lid])))
+        for table in ('procurement_quantity_overrides', 'supplier_quantity_decisions'):
+            scope = ' WHERE project_id=:p AND lot_id=:l'
+            saved = [dict(r) for r in catalog._sql(database, 'SELECT * FROM '+table+scope, params).mappings()]
+            if saved:
+                catalog._audit(database, 'lot_removed_'+table, pid, saved, session['user_id'])
+                catalog._sql(database, 'DELETE FROM '+table+scope, params)
+
+    app.extensions['engineering_purge_empty_lot'] = purge_empty_lot
+    app.extensions['engineering_purge'] = lambda pid: engineering_tender.purge_project(database, pid)
     app.extensions['procurement_catalog'] = models
 
     def protected(admin=False):
@@ -490,6 +525,12 @@ def register(app, database, models):
             project = database.session.get(models['Project'], value['id'])
             if project:
                 add_result_scopes(database, [value])
+                value["engineering_lots"] = [
+                    {"lot_id": key or None, "pricing": pricing}
+                    for key, pricing in catalog._sql(database,
+                        "SELECT lot_key,json_extract(settings_json,'$.pricing') FROM engineering_tender_lots WHERE project_id=:pid ORDER BY lot_key",
+                        {"pid": project.id})
+                ]
                 if any('modules' not in row for row in value.get('stages',[])):
                     value=stage_templates.serialize_v5_project_payload(database.session,text,project,value,{},stage_templates.PROCUREMENT_METHODS,models.get('STAGES',[]))
                 value = catalog.enrich_project(database, project, value)

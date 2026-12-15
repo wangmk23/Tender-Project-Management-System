@@ -8,6 +8,19 @@ from tools.ui_template_patch import (
 
 
 class UiTemplatePatchTests(unittest.TestCase):
+    def test_existing_login_bootstrap_upgrades_once(self):
+        previous = (
+            '<head><script id="login-theme-bootstrap">const allowedThemes = ["blue"];</script>'
+            '<style>:root[data-theme="enterprise"] { color:navy; }</style></head>'
+            '<body><form action="/login"></form></body>'
+        )
+        result = patch_login_template(previous)
+        self.assertEqual(patch_login_template(result), result)
+        self.assertEqual(result.count('id="login-theme-bootstrap"'), 1)
+        self.assertIn("'obsidian'", result)
+        self.assertIn(':root[data-theme="teal"]', result)
+        self.assertIn('<form action="/login">', result)
+
     def test_workspace_hides_only_the_sidebar_version(self):
         html = (
             '<title>项目管理系统 v5.8.11</title>'
@@ -27,7 +40,12 @@ class UiTemplatePatchTests(unittest.TestCase):
         patched = patch_login_template(html)
 
         self.assertIn("localStorage.getItem('pm_theme')", patched)
-        self.assertIn("['default', 'blue', 'green', 'dark']", patched)
+        self.assertIn("'enterprise'", patched)
+        self.assertIn("pm_device_theme_v1", patched)
+        self.assertIn(':root[data-theme="enterprise"]', patched)
+        for theme in ('cobalt', 'teal', 'obsidian'):
+            self.assertIn(f"'{theme}'", patched)
+            self.assertIn(f'[data-theme="{theme}"]', patched)
         self.assertIn('document.documentElement.dataset.theme = theme', patched)
         self.assertIn(':root[data-theme="dark"]', patched)
         self.assertIn(':root[data-theme="green"]', patched)

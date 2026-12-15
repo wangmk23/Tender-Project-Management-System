@@ -25,6 +25,45 @@ class StandaloneIntegrationTests(unittest.TestCase):
             self.db.engine.dispose()
         self.tmp.cleanup()
 
+    def test_electronic_minimum_changes_and_lot_reuse_do_not_accept_stale_decisions(self):
+        client = self.client
+        client.get('/')
+        with client.session_transaction() as sess:
+            headers = {'X-CSRFToken': sess['csrf_token']}
+
+        def write(path, body, method='PUT', status=200):
+            response = client.open('/api/projects' + path, json=body, method=method, headers=headers)
+            self.assertEqual(response.status_code, status, response.json)
+            return response.json
+
+        project = write('', dict(number='E-LOT', name='分包核对', year=2026, method='公开招标',
+                                 electronic_tender=True, no_deposit=True), 'POST', 201)
+        uri = '/' + str(project['id'])
+        electronic = uri + '/electronic-tender'
+        def read():
+            return client.get('/api/projects' + electronic).json
+        write(uri + '/stages/registration_end', dict(planned_at='2000-01-01T10:00'))
+        lots = [write(uri + '/lots', dict(lot_number=str(n), lot_name='采购包'+str(n)), 'POST', 201) for n in [1, 2]]
+        first = uri + '/lots/' + str(lots[0]['id'])
+        old = read()
+        write(first, dict(lot_action='save_rule', minimum_supplier_override=5, override_basis='项目要求'))
+        results = [dict(lot_id=lot['id'], meets_minimum=True) for lot in lots]
+        def confirm(state, status):
+            return write(electronic + '/registration', dict(results=results,
+                revision=state['revision'], record_version=state['record_version']), status=status)
+        confirm(old, 409)
+        confirm(read(), 200)
+        previous = read()
+        self.assertEqual(len(previous['results']), 2)
+        write(first, {}, 'DELETE')
+        replacement = write(uri + '/lots', dict(lot_number='3', lot_name='新采购包'), 'POST', 201)
+        state = read()
+        self.assertGreater(state['revision'], previous['revision'])
+        self.assertEqual(state['results'], results[1:])
+        self.assertFalse(state['registration_confirmed'])
+        self.assertTrue(client.get('/api/projects'+uri+'/engineering-lots/'+str(replacement['id'])).json['opening_locked'])
+        confirm(previous, 409)
+
     def test_authenticated_workspace_renders_and_supplies_csrf(self):
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)

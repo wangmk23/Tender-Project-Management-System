@@ -500,7 +500,8 @@ async function openNotificationTarget(nid) {
     const target = item.target || {};
     const pid = Number(target.project_id || item.project_id || 0);
     if (pid > 0 && typeof selectProject === 'function') {
-        await selectProject(pid);
+        if (typeof MobileWorkspace !== 'undefined') MobileWorkspace.revealNotification(pid,nid);
+        if (await selectProject(pid) === false) return;
         let tab = String(target.tab || 'board');
         let stageKey = String(target.stage_key || '');
         if (!stageKey && target.module === 'deposit_refund' && typeof stageKeyForModule === 'function') {
@@ -516,7 +517,10 @@ async function openNotificationTarget(nid) {
             switchProjectTab(tab);
         }
         if (stageKey && typeof openStageSlide === 'function') {
+            const navigation = typeof projectNavigationVersion === 'undefined' ? null : projectNavigationVersion;
             setTimeout(() => {
+                if (navigation !== null && projectNavigationVersion !== navigation) return;
+                if (typeof currentProject !== 'undefined' && currentProject && Number(currentProject.id) !== pid) return;
                 try { openStageSlide(stageKey); } catch (_) {}
             }, 120);
         }

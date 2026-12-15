@@ -110,6 +110,9 @@ def hard_delete_project_record(
             purge_results = getattr(app, 'extensions', {}).get('special_result_purge')
             if purge_results:
                 purge_results(pid)
+            purge_engineering = getattr(app, "extensions", {}).get("engineering_purge")
+            if purge_engineering:
+                purge_engineering(pid)
             try:
                 if __package__:
                     from . import notification_channels
@@ -1683,10 +1686,16 @@ def api_delete_lot(ctx: Any, pid: int, lid: int):
     project = db.get_or_404(Project, pid)
     lot = _ensure_project_resource(db.get_or_404(ProjectLot, lid), pid)
     check_scope = getattr(ctx.get("app"), "extensions", {}).get("special_result_lot_used")
+    check_engineering = getattr(ctx.get("app"), "extensions", {}).get("engineering_lot_used")
+    if check_engineering and check_engineering(pid, lid):
+        return jsonify({"error": "该标段已有工程招标记录，不能删除"}), 409
     if check_scope and check_scope(pid, lid):
         return jsonify({"error": "该采购包已有特殊结果记录，不能删除"}), 409
     if any(getattr(registration, "lot_id", None) == lid for registration in project.registrations):
         return jsonify({"error": "该采购包已有报名记录，不能删除"}), 400
+    purge_engineering = getattr(ctx.get('app'), 'extensions', {}).get('engineering_purge_empty_lot')
+    if purge_engineering:
+        purge_engineering(pid, lid)
     db.session.delete(lot)
     db.session.commit()
     return jsonify({"ok": True})

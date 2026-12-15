@@ -1,0 +1,126 @@
+.engineering-stage-entry {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:8px 0;
+    color:var(--text2);
+    border-block:1px solid var(--border);
+}
+.engineering-stage-entry > span { min-width:0; overflow-wrap:anywhere; }
+.modal.modal-wide:has(#engineeringLotDialog) {
+    width:min(880px,94vw);
+    max-width:none;
+}
+#engineeringLotDialog {
+    color:var(--text);
+    font-size:var(--ui-copy-size,14px);
+    line-height:1.5;
+    min-width:0;
+}
+#engineeringLotDialog [hidden], .eng-footer [hidden] { display:none!important; }
+#engineeringLotDialog .sr-only {
+    position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden;
+    clip-path:inset(50%); white-space:nowrap; border:0;
+}
+#engineeringLotDialog :is(button,select,input,textarea,summary):focus-visible, .eng-footer button:focus-visible {
+    outline:2px solid var(--primary);
+    outline-offset:2px;
+}
+.eng-context {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(180px,42%);
+    align-items:end;
+    gap:12px 24px;
+    margin-bottom:16px;
+}
+.eng-project { font-weight:600; color:var(--text2); align-self:center; overflow-wrap:anywhere; }
+.eng-field { min-width:0; display:grid; align-content:start; gap:5px; }
+.eng-field label { color:var(--text2); font-weight:600; }
+.eng-field small, .eng-hint, .eng-section-heading > span, .eng-bid-summary {
+    color:var(--text2);
+    font-size:var(--ui-hint-size,13px);
+}
+.eng-field :is(input,select,textarea) {
+    display:block; width:100%; min-width:0; box-sizing:border-box;
+    border:1px solid var(--control-border,var(--border));
+    border-radius:var(--radius-sm);
+    min-height:36px; padding:6px 10px;
+    color:var(--text); background:var(--control-surface-solid,var(--surface));
+    font:inherit;
+}
+.eng-field textarea { resize:vertical; }
+.eng-field :is(input,select,textarea):disabled { opacity:1; color:var(--text2); background:var(--surface2); }
+.eng-field [aria-invalid=true] { border-color:var(--danger); }
+.eng-unit { position:relative; min-width:0; }
+.eng-unit input { padding-right:2.3em; font-variant-numeric:tabular-nums; }
+.eng-unit > span {
+    position:absolute; top:.5em; right:.75em;
+    color:var(--text2); pointer-events:none;
+}
+.eng-tabs {
+    display:flex;
+    align-items:stretch;
+    gap:8px;
+    border-bottom:1px solid var(--border);
+    margin-bottom:14px;
+}
+.eng-tabs [role=tab] {
+    appearance:none; min-height:38px; padding:6px 10px; border:0;
+    border-bottom:3px solid transparent;
+    color:var(--text2); background:transparent; cursor:pointer; font:inherit; font-weight:600;
+}
+.eng-tabs [role=tab]:hover { background:var(--surface2); color:var(--text); }
+.eng-tabs [aria-selected=true] { border-bottom-color:var(--primary); color:var(--text); }
+.eng-section-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px 12px; margin:0 0 10px; }
+.eng-section-heading h4 { margin:0; color:var(--text); font-size:1.02rem; font-weight:650; }
+.eng-subsection { padding-top:13px; margin-top:14px; border-top:1px solid var(--border); }
+.eng-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 16px; }
+.eng-wide { grid-column:1 / -1; }
+.eng-fields { min-width:0; margin:0; padding:0; border:0; }
+.eng-check { display:inline-flex; align-items:center; gap:8px; min-height:36px; color:var(--text); cursor:pointer; }
+.eng-check input { margin:0; width:16px; height:16px; accent-color:var(--primary); }
+.eng-fields > .eng-check { margin-top:8px; }
+.eng-fields:disabled .eng-check { cursor:default; }
+.eng-hint { margin:0 0 8px; line-height:1.5; }
+.eng-notice, .eng-empty { padding:10px 12px; margin:0 0 12px; line-height:1.5; background:var(--surface2); color:var(--text); border-radius:var(--radius-sm); }
+.eng-notice { border-inline-start:3px solid var(--primary); }
+.eng-bidder { border:1px solid var(--border); border-radius:var(--radius-sm); margin-top:8px; }
+.eng-bidder > summary {
+    position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(7.5em,auto);
+    align-items:center; gap:4px 12px; min-height:40px;
+    cursor:pointer; padding:7px 12px 7px 30px;
+}
+.eng-bidder > summary::-webkit-details-marker { display:none; }
+.eng-bidder > summary::before {
+    content:''; position:absolute; left:13px; top:calc(50% - 4px); width:7px; height:7px;
+    border-right:2px solid var(--text2); border-bottom:2px solid var(--text2); transform:rotate(-45deg);
+}
+.eng-bidder[open] > summary::before { top:calc(50% - 5px); transform:rotate(45deg); }
+.eng-bidder[open] > summary { background:var(--surface2); border-radius:var(--radius-sm) var(--radius-sm) 0 0; }
+.eng-bidder > summary:hover { background:var(--surface2); }
+.eng-bid-name { font-weight:600; overflow-wrap:anywhere; }
+.eng-eligibility { font-size:var(--ui-hint-size,13px); color:var(--text2); }
+.eng-eligibility[data-validity=invalid] { color:var(--danger); }
+.eng-bid-summary { justify-self:end; text-align:right; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.eng-response { padding:12px; }
+.eng-recommend { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px 18px; border-top:1px solid var(--border); padding-top:10px; margin-top:12px; }
+.eng-rank { width:min(9rem,100%); }
+.eng-footer { width:100%; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px 12px; }
+.eng-footer p { flex:1 1 130px; margin:0; overflow-wrap:anywhere; color:var(--text2); font-size:var(--ui-hint-size,13px); }
+.eng-footer p:empty { display:none; }
+.eng-footer p.eng-error { color:var(--danger); }
+.eng-actions { margin-left:auto; display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+@media (max-width:640px) {
+    .modal.modal-wide:has(#engineeringLotDialog) { width:calc(100% - 16px); top:3vh; max-height:94vh; top:3dvh; max-height:94dvh; }
+    .eng-context, .eng-grid { grid-template-columns:1fr; }
+    .eng-context { gap:8px; margin-bottom:8px; }
+    .eng-tabs { margin-bottom:12px; }
+    .eng-check, .eng-field :is(input,select), .eng-tabs [role=tab], .eng-actions button, .eng-bidder > summary, .engineering-stage-entry button { min-height:44px; }
+    .eng-field :is(input,select,textarea) { font-size:16px; }
+    .eng-bidder > summary { grid-template-columns:minmax(0,1fr) auto; gap:2px 6px; }
+    .eng-bid-summary { grid-column:1 / -1; justify-self:start; text-align:start; }
+    .eng-footer p { flex-basis:100%; }
+    .eng-actions { width:100%; justify-content:flex-end; }
+    .eng-actions .btn { padding-inline:9px; white-space:normal; }
+}

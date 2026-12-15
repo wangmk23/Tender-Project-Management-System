@@ -39,13 +39,54 @@ async function feeFixture({key='online_fee_notice',received=true,notices=[]}={})
     return fixture;
 }
 
-test('received fee with missing notice shows the actual missing step and rejects completion before writing',async()=>{
+test('a received fee with no notice allows stage completion without inventing a delivery',async()=>{
     const {context,dom,calls}=await feeFixture();
     assert.match(dom.window.document.querySelector('[data-ob-fee-status]').textContent,/服务费到账.*已确认/s);
     assert.match(dom.window.document.querySelector('[data-ob-fee-status]').textContent,/通知书.*未登记/s);
-    await assert.rejects(context.saveOnlineBiddingInline({completed:true,skipped:false}),/通知书领取.*日期/);
+    await context.saveOnlineBiddingInline({completed:true,skipped:false});
     assert.equal(calls.filter(c=>c.method==='PUT').length,0);
     assert.equal(dom.window.document.getElementById('ob_fee_reference').value,'合成到账凭证');
+});
+
+test('saving the combined stage keeps fee details optional until explicitly confirmed',async()=>{
+    const {context,dom,calls}=await feeFixture({received:false});
+    const doc=dom.window.document;
+    assert.match(doc.querySelector('[data-ob-fee-status]').textContent,/后补/);
+    await context.saveOnlineBiddingInline({completed:true});
+    assert.equal(calls.filter(call=>call.method==='PUT').length,0);
+    doc.getElementById('ob_fee_date').value='2026-11-09';
+    await context.saveOnlineBiddingInline({completed:true});
+    assert.equal(calls.at(-1).payload.data.fee_received,false);
+    assert.equal(calls.at(-1).payload.data.notice_delivered,false);
+    doc.getElementById('ob_fee_reference').value='合成到账凭证';
+    await context.saveOnlineBiddingInline({completed:true});
+    assert.equal(calls.at(-1).payload.data.fee_received,false);
+    await context.saveOnlineBiddingFee();
+    assert.equal(calls.at(-1).payload.data.fee_received,true);
+    assert.equal(calls.at(-1).payload.data.notice_delivered,false);
+    doc.getElementById('ob_fee_reference').value='';
+    await context.saveOnlineBiddingInline({completed:false});
+    assert.equal(calls.at(-1).payload.data.fee_reference,'合成到账凭证');
+});
+
+test('verified notice records can be backfilled after completion and survive reopening the stage',async()=>{
+    const {context,calls}=await feeFixture({notices:[{lot_id:null,supplier_name:'合成成交供应商',pickup_date:'2026-11-10'}]});
+    await context.saveOnlineBiddingInline({completed:true});
+    const first=calls.at(-1).payload.data;
+    assert.equal(first.notice_delivered,true);
+    assert.equal(first.notice_date,'2026-11-10');
+    await context.saveOnlineBiddingInline({completed:false});
+    assert.equal(calls.filter(call=>call.method==='PUT').length,1);
+});
+
+test('unconfirmed publication leaves the optional receipt draft available without saving it on a failed advance',async()=>{
+    const {context,dom,calls}=await feeFixture({received:false});
+    const host=dom.window.document.getElementById('onlineBiddingInline');
+    host.onlineState.saved.data.publication_done=false;
+    host.querySelector('#ob_fee_reference').value='待核对凭证';
+    await assert.rejects(context.saveOnlineBiddingInline({completed:true}),/公示/);
+    assert.equal(calls.filter(call=>call.method==='PUT').length,0);
+    assert.equal(host.querySelector('#ob_fee_reference').value,'待核对凭证');
 });
 
 test('explicit fee confirmation saves only the ledger, keeping stage and notice completion pending',async()=>{

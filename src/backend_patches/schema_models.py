@@ -1559,6 +1559,22 @@ TABLE_SPECS: dict[str, dict[str, Any]] = {'__safe_migration_versions': {'categor
                                'orm_model': None,
                                'owner_module': 'electronic_tender',
                                'table_name': 'electronic_tender_ledgers'},
+ 'engineering_tender_lots': {
+     'table_name': 'engineering_tender_lots', 'category': 'on_demand_patch',
+     'owner_module': 'engineering_tender', 'orm_model': None,
+     'columns': [
+         {'name': name, 'type': sql_type, 'pk': is_key, 'notnull': True, 'default': None, 'is_extension': False}
+         for name, sql_type, is_key in (
+             ('project_id', 'INTEGER', True), ('lot_key', 'INTEGER', True),
+             ('revision', 'INTEGER', False), ('settings_json', 'TEXT', False),
+             ('bidders_json', 'TEXT', False), ('roster_token', 'TEXT', False),
+         )
+     ],
+     'foreign_keys': [{'from': 'project_id', 'to': 'id', 'table': 'projects', 'on_delete': 'CASCADE',
+                       'on_update': 'NO ACTION', 'id': 0, 'seq': 0}],
+     'indexes': [{'name': 'sqlite_autoindex_engineering_tender_lots_1', 'columns': ['project_id','lot_key'],
+                  'origin': 'pk', 'partial': False, 'unique': True}],
+ },
  'lot_procurement_controls': {'category': 'materialized_patch',
                               'columns': [{'default': None,
                                            'is_extension': True,

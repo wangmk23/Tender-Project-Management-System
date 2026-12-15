@@ -124,13 +124,13 @@
 .pm-icon--amber{--icon-main:#a86b22;--icon-soft:#fff0cd;--icon-accent:#f2c362}
 .pm-icon--rose{--icon-main:#ae526b;--icon-soft:#f9e0e8;--icon-accent:#e99db2}
 .pm-icon--neutral,.pm-icon--inherit{--icon-main:currentColor;--icon-soft:transparent;--icon-accent:currentColor}
-:root[data-theme="dark"] .pm-icon{--icon-contrast:#11241b}
-:root[data-theme="dark"] .pm-icon--blue{--icon-main:#93b9f2;--icon-soft:#263f60;--icon-accent:#517fb8}
-:root[data-theme="dark"] .pm-icon--indigo{--icon-main:#c4b6eb;--icon-soft:#3d3259;--icon-accent:#8f79c1}
-:root[data-theme="dark"] .pm-icon--teal{--icon-main:#8dd7c1;--icon-soft:#1c4840;--icon-accent:#4e9e88}
-:root[data-theme="dark"] .pm-icon--green{--icon-main:#8bd4a8;--icon-soft:#244834;--icon-accent:#51a171}
-:root[data-theme="dark"] .pm-icon--amber{--icon-main:#efc26b;--icon-soft:#504022;--icon-accent:#b99345}
-:root[data-theme="dark"] .pm-icon--rose{--icon-main:#efa9bf;--icon-soft:#52303e;--icon-accent:#b66e89}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon{--icon-contrast:#11241b}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon--blue{--icon-main:#93b9f2;--icon-soft:#263f60;--icon-accent:#517fb8}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon--indigo{--icon-main:#c4b6eb;--icon-soft:#3d3259;--icon-accent:#8f79c1}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon--teal{--icon-main:#8dd7c1;--icon-soft:#1c4840;--icon-accent:#4e9e88}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon--green{--icon-main:#8bd4a8;--icon-soft:#244834;--icon-accent:#51a171}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon--amber{--icon-main:#efc26b;--icon-soft:#504022;--icon-accent:#b99345}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon--rose{--icon-main:#efa9bf;--icon-soft:#52303e;--icon-accent:#b66e89}
 .btn-primary .pm-icon--inherit{--icon-main:currentColor}
 .current-title [data-ui-icon]>.pm-icon{width:22px;height:22px;min-width:22px;vertical-align:-4px}
 .mini-status .pm-icon,.task-card .btn .pm-icon,.status-badge .pm-icon{width:14px;height:14px;min-width:14px;vertical-align:-2px}
@@ -155,6 +155,27 @@
         document.addEventListener('change',event=>{if(event.target.tagName==='SELECT')preview(event.target);});
         window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
     }
+    // Decorative line icons in compact labels use the surrounding text colour.
+    const workspacePaths = Object.freeze({
+        default: 'M3 4h18v16H3z M3 9h18 M8 9v11',
+        blue: 'M3 16l5-8 4 6 3-4 6 8H3z',
+        green: 'M5 18C3 10 9 4 20 4c0 10-6 15-13 13 M4 20l10-10',
+        dark: 'M20 14a8.5 8.5 0 0 1-10-10A8.5 8.5 0 1 0 20 14z',
+        enterprise: 'M3 8h18v12H3z M8 8V5h8v3 M3 12c5 3 13 3 18 0 M11 14h2',
+        cobalt: 'M5 17h13a4 4 0 0 0 .5-8 6.5 6.5 0 0 0-12.6.5A3.8 3.8 0 0 0 5 17z',
+        teal: 'M9 8H4v10h10v-5 M10 4h10v10h-6 M8 16l8-8 M12 8h4v4',
+        obsidian: 'M8 3h8l5 8-9 10-9-10z M3 11h18 M8 3l4 18 4-18',
+        auto: 'M3 4h18v13H3z M12 17v3 M8 21h8',
+        active: 'M3 7V5h6l2 2h10v12H3z M6 14h3l2-3 2 5 2-3h3',
+        unopened: 'M5 4h14v16H5z M8 8h8 M8 12h5',
+        dueSoon: 'M3 6h18v15H3z M7 3v5 M17 3v5 M3 10h18 M7 14h3',
+        overdue: 'M12 3 22 20H2z M12 9v5 M12 17v.1',
+        completed: 'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18z M8 12l3 3 5-6',
+    });
+    function workspaceIcon(name) {
+        if (!Object.hasOwn(workspacePaths, name)) return '';
+        return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${workspacePaths[name]}"/></svg>`;
+    }
     function leadingIcon(text) {
         const match=/^([\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFFℹ][\uFE0F]?)\s+/u.exec(String(text));
         return match && icon(match[1]) ? match : null;
@@ -166,6 +187,6 @@
         const suffix=leading?value.slice(leading[0].length):defaultGlyph===value?'':value;
         element.replaceChildren(image,document.createTextNode(suffix?' '+suffix:''));
     }
-    window.PMIcons={render,create:icon,label,describe,glyphs:[...icons.keys()],names:[...new Set(entries.map(e=>e[1]))]};
+    window.PMIcons={render,create:icon,workspace:workspaceIcon,label,describe,glyphs:[...icons.keys()],names:[...new Set(entries.map(e=>e[1]))]};
     if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();

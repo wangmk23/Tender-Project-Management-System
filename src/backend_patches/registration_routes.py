@@ -622,6 +622,9 @@ def api_update_registration(ctx: Any, pid: int, rid: int):
                             or normalized["bidder_type"] != current["bidder_type"]
                             or [m["company_name"] for m in normalized["consortium_members"]]
                             != [m["company_name"] for m in current["consortium_members"]])
+        check_engineering = getattr(app, "extensions", {}).get("engineering_registration_used")
+        if identity_changed and check_engineering and check_engineering(pid, rid):
+            return jsonify({"error": "该主体已有开标报价或工程资料，请先在开标或工程招标中清除对应记录"}), 409
         if identity_changed and check_usage and check_usage(pid, rid):
             return jsonify({"error": "该主体已有特殊结果记录，不能更换名称、联合体身份或所属包"}), 409
         if consortium_registration.find_existing_registration(db, SupplierRegistration, pid, normalized["company_name"], effective_lot_id, exclude_id=rid):
@@ -690,6 +693,9 @@ def api_delete_registration(ctx: Any, pid: int, rid: int):
             db.get_or_404(SupplierRegistration, rid), pid
         )
         check_usage = getattr(app, "extensions", {}).get("special_result_registration_used")
+        check_engineering = getattr(app, "extensions", {}).get("engineering_registration_used")
+        if check_engineering and check_engineering(pid, rid):
+            return jsonify({"error": "该报名主体已有开标报价或工程资料，请先在开标或工程招标中清除对应记录"}), 409
         if check_usage and check_usage(pid, rid):
             return jsonify({"error": "该报名主体已有特殊结果记录，不能删除"}), 409
         attachments = list(registration.attachments)

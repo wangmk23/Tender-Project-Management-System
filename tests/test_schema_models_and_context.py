@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.backend_patches import data_safety, runtime_context, schema_models
+from tests.validation_fixtures import validation_data
 
 
 class SchemaModelsAndContextTests(unittest.TestCase):
@@ -187,7 +188,9 @@ class SchemaModelsAndContextTests(unittest.TestCase):
                 conn.close()
 
     def test_verify_against_isolated_copy_of_local_validation_baseline_db_when_available(self):
-        base_dir = Path(os.environ.get("PM_TEST_LICENSE_DIR") or "__unconfigured_license_fixtures__")
+        base_dir = validation_data()
+        if base_dir is None:
+            self.skipTest("local validation baseline directory is not configured")
         db_file = base_dir / "bidding.db"
         key_file = base_dir / "data_key.dpapi"
         if not (db_file.is_file() and key_file.is_file()):

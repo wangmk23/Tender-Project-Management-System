@@ -116,7 +116,7 @@ function renderAttachments() {
 
             html += `
             <div class="attachment-card ${typeClass}" data-id="${att.id}">
-                <input type="checkbox" class="attach-cb" data-id="${att.id}"
+                <input type="checkbox" class="attach-cb" aria-label="选择附件 ${escHtml(att.filename)}" data-id="${att.id}"
                        style="display:none;cursor:pointer;margin-right:8px"
                        onclick="event.stopPropagation()">
                 <div class="ac-icon"><span data-ui-icon="${escHtml(icon)}"></span></div>
@@ -481,9 +481,8 @@ function attachmentMediaKind(attachment) {
  * 打开文档预览（统一入口）
  * @param {number} aid - 附件ID
  */
-async function viewAttachment(aid) {
-
-    const att = findAttachmentById(aid);
+async function viewAttachment(aid, attachment = null) {
+    const att = attachment && Number(attachment.id) === Number(aid) ? attachment : findAttachmentById(aid);
     if (!att) {
         toast('❌ 找不到该附件', 'error');
         return;
@@ -605,6 +604,7 @@ function openDocPreview(att, fileType, aid, localSource = null) {
     _previewState = {
         type: fileType,
         fileId: aid,
+        attachment: att,
         fileName: att.filename,
         pageNum: 1,
         totalPages: 0,
@@ -750,6 +750,7 @@ function releaseAttachmentPreviewResources() {
     _previewState.sessionVersion = 0;
     _previewState.type = '';
     _previewState.fileId = null;
+    _previewState.attachment = null;
     _previewState.localSource = null;
     _previewState.fileName = '';
     _previewState.pageNum = 1;
@@ -763,7 +764,7 @@ function retryDocPreview() {
         openDocPreview(source.attachment, _previewState.type, null, source);
         return;
     }
-    const attachment = findAttachmentById(_previewState.fileId);
+    const attachment = _previewState.attachment || findAttachmentById(_previewState.fileId);
     if (attachment) openDocPreview(attachment, _previewState.type, _previewState.fileId);
 }
 
@@ -775,6 +776,7 @@ function closeDocPreview() {
     if (typeof releaseDialogFocus === 'function') releaseDialogFocus(overlay);
     else if (_previewReturnFocus?.isConnected) _previewReturnFocus.focus();
     _previewReturnFocus = null;
+    if (typeof MobileWorkspace !== 'undefined') MobileWorkspace.previewClosed();
 }
 
 function findAttachmentById(aid) {

@@ -58,6 +58,10 @@ test('reviewed visual paths remain readable, usable and compact in four themes a
                 return route.fulfill({contentType:'text/html',body:html});
             });
             await page.goto('http://127.0.0.1:59995/',{waitUntil:'networkidle'});
+            if (width === 390) {
+                await page.getByRole('button',{name:'更多',exact:true}).click();
+                await page.getByRole('button',{name:'总览看板',exact:true}).click();
+            }
             await page.evaluate(theme=>{updateUiPreference('theme',theme);updateUiPreference('motion','off');},theme);
             try {await page.locator('.command-action-row').first().waitFor({timeout:5000});}
             catch(error){console.log(await page.evaluate(()=>({title:document.title,toast:document.querySelector('.toast')?.textContent,dashboard:document.getElementById('dashboardContent')?.textContent.slice(0,400),projectCount:allProjects.length,model:typeof commandDashboardModel==='object'?commandDashboardModel?.actions?.length:null})));throw error;}

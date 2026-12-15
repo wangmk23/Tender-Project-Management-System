@@ -38,17 +38,44 @@ def quantity_rule_for_scope(database, project, lot=None):
     if lid is not None:
         stored = c._sql(database, 'SELECT snapshot_json FROM lot_procurement_snapshots WHERE lot_id=:id', {'id': lid}).first()
         if stored:snapshot = json.loads(stored[0])
+    control = None
+    if lid is not None and _table(database, 'lot_procurement_controls'):
+        control = c._sql(database, 'SELECT minimum_supplier_override,override_basis FROM lot_procurement_controls WHERE lot_id=:id', {'id': lid}).first()
+    override = c._sql(database, 'SELECT quantity_rule,reason,exception_id,revision FROM procurement_quantity_overrides WHERE project_id=:p AND lot_id=:l', {'p': project.id, 'l': lid or 0}).first()
+    return _resolve_quantity_rule(snapshot, control, override)
+
+
+def _resolve_quantity_rule(snapshot, control, override):
     result = {**snapshot['quantity_rule'], 'rule_source': 'project_snapshot', 'exceptions': snapshot.get('exceptions', []),
               'method_id': snapshot['method_id'], 'method_revision': snapshot['method_revision']}
-    if lid is not None and _table(database, 'lot_procurement_controls'):
-        row = c._sql(database, 'SELECT minimum_supplier_override,override_basis FROM lot_procurement_controls WHERE lot_id=:id', {'id': lid}).first()
-        if row and row[0] is not None:
-            if not str(row[1] or '').strip():raise c.CatalogError('INVALID_LOT_RULE', '采购包数量覆盖须填写说明')
-            result.update(c.normalize_quantity(dict(mode='fixed', minimum=row[0])), rule_source='lot', reason=row[1])
-    row = c._sql(database, 'SELECT quantity_rule,reason,exception_id,revision FROM procurement_quantity_overrides WHERE project_id=:p AND lot_id=:l', {'p': project.id, 'l': lid or 0}).first()
-    if row:
-        result.update(json.loads(row[0]), reason=row[1], exception_id=row[2], override_revision=row[3], rule_source='exception')
+    if control and control[0] is not None:
+        if not str(control[1] or '').strip():
+            raise c.CatalogError('INVALID_LOT_RULE', '采购包数量覆盖须填写说明')
+        result.update(c.normalize_quantity(dict(mode='fixed', minimum=control[0])), rule_source='lot', reason=control[1])
+    if override:
+        result.update(json.loads(override[0]), reason=override[1], exception_id=override[2], override_revision=override[3], rule_source='exception')
     return result
+
+
+def registration_minimums(database, project, lot_ids):
+    """Read the same rules as quantity_rule_for_scope without querying once per lot."""
+    lot_ids = set(lot_ids)
+    snapshot = c.project_snapshot(database, project.id)
+    if not snapshot:
+        return dict.fromkeys(lot_ids)
+    snapshots, controls = {}, {}
+    ids = [lot.id for lot in project.lots if lot.id in lot_ids] if lot_ids - {None} else []
+    if ids:
+        params = dict(ids=c._json(ids))
+        snapshots = {row[0]: json.loads(row[1]) for row in c._sql(database,
+            'SELECT lot_id,snapshot_json FROM lot_procurement_snapshots WHERE lot_id IN (SELECT value FROM json_each(:ids))', params)}
+        if _table(database, 'lot_procurement_controls'):
+            controls = {row[0]: row[1:] for row in c._sql(database,
+                'SELECT lot_id,minimum_supplier_override,override_basis FROM lot_procurement_controls WHERE lot_id IN (SELECT value FROM json_each(:ids))', params)}
+    overrides = {row[0]: row[1:] for row in c._sql(database,
+        'SELECT lot_id,quantity_rule,reason,exception_id,revision FROM procurement_quantity_overrides WHERE project_id=:p', dict(p=project.id))}
+    return {lid: _resolve_quantity_rule(snapshots.get(lid, snapshot), controls.get(lid), overrides.get(lid or 0))['minimum']
+            for lid in lot_ids}
 
 
 def _stage(db, project, key):
@@ -245,6 +272,8 @@ def confirm_quantity(database, project, payload, actor):
             ON CONFLICT(project_id,lot_id) DO UPDATE SET quantity_rule=excluded.quantity_rule,reason=excluded.reason,
             exception_id=excluded.exception_id,revision=revision+1''',
             dict(p=project.id,l=lid or 0,r=c._json(exception['quantity_rule']),reason=reason,ex=exception_id))
+        if _table(database, 'electronic_tender_ledgers'):
+            c._sql(database, 'UPDATE electronic_tender_ledgers SET revision=revision+1 WHERE project_id=:p', dict(p=project.id))
         state, context = _evaluate_quantity(database, project, key, lid)
     saved = dict(reason=reason, exception_id=exception_id, actual_count=state['actual_count'], required_count=state['required_count'], rule_source=state['rule_source'])
     saved.update(version=2, phase=state['phase'], context=context, context_fingerprint=state['fingerprint'])

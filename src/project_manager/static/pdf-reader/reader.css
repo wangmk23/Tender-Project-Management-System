@@ -1,6 +1,6 @@
-/* System chrome adapts to the four existing themes; PDF page colours are preserved. */
+/* System chrome follows the active workspace theme; PDF page colours are preserved. */
 :root{--pm-surface:#fff;--pm-background:#f1f5f9;--pm-text:#1e293b;--pm-muted:#64748b;--pm-border:#dbe3ed;--pm-accent:#2563eb;--toolbar-bg-color:var(--pm-surface);--toolbar-fg-color:var(--pm-text);--body-bg-color:var(--pm-background);--field-bg-color:var(--pm-surface);--field-color:var(--pm-text);--main-color:var(--pm-text);--doorhanger-bg-color:var(--pm-surface);--doorhanger-border-color:var(--pm-border);font-family:"Microsoft YaHei",system-ui,sans-serif;color-scheme:light}
-:root[data-theme="dark"]{--pm-surface:#1e293b;--pm-background:#0f172a;--pm-text:#e2e8f0;--pm-muted:#aab9cb;--pm-border:#475569;color-scheme:dark}
+:root:is([data-theme="dark"],[data-theme="obsidian"]){--pm-surface:#1e293b;--pm-background:#0f172a;--pm-text:#e2e8f0;--pm-muted:#aab9cb;--pm-border:#475569;color-scheme:dark}
 :root[data-theme="blue"]{--pm-surface:#f2f7ff;--pm-background:#e8f0fc;--pm-accent:#2563eb}
 :root[data-theme="green"]{--pm-surface:#f2faf6;--pm-background:#e7f2ec;--pm-accent:#15803d}
 body,#viewerContainer{background:var(--pm-background)!important}.toolbar,#toolbarContainer,#viewsManager,.popupMenu,#findbar{background:var(--pm-surface)!important;color:var(--pm-text)!important}.toolbarButton:focus-visible,.toolbarField:focus-visible{outline:2px solid var(--pm-accent)!important;outline-offset:1px}

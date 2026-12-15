@@ -158,7 +158,11 @@ const THEME_OPTIONS = [
     {key:'default', name:'默认浅色', desc:'清爽、耐看，适合日常办公'},
     {key:'blue', name:'清爽蓝', desc:'更明确的蓝色主调'},
     {key:'green', name:'护眼绿', desc:'低饱和背景，长时间查看更舒服'},
-    {key:'dark', name:'暗色', desc:'夜间或低光环境使用'}
+    {key:'dark', name:'暗色', desc:'夜间或低光环境使用'},
+    {key:'enterprise', name:'企业工作台', desc:'浅色导航、指标栏与待办明细表'},
+    {key:'cobalt', name:'钴蓝云台', desc:'深蓝导航与明亮工作区'},
+    {key:'teal', name:'松石协作', desc:'浅松石导航与低饱和工作区'},
+    {key:'obsidian', name:'曜石控制台', desc:'深色工作区与浅蓝操作控件'}
 ];
 
 function applyTheme(theme) {
@@ -221,7 +225,7 @@ function accountControlPermission(node) {
     if (calls.some(name => /^(?:exportData|exportRegistrations|downloadAttachment|downloadPreviewFile|downloadImportTemplate)$/.test(name))) return 'export_data';
     if (calls.some(name => /^(?:showUploadDialog|handleFilesSelected|uploadFiles|renameAttachment|deleteAttachment|batchDeleteAttachments|doBatchDelete|uploadRegistrationFiles|uploadClarificationFiles|uploadComplaintFiles|uploadComplaintEventFiles)$/.test(name))) return 'manage_attachments';
     if (calls.some(name => /^(?:openUserManagement|showUserForm|saveUser|deleteUser|toggleUserActive|resetUserPassword|saveReminderSettings|saveRecipientGroupDraft|saveSupplierMinimumSettings|saveLoginSubtitle|saveAttachmentUploadLimit|saveExportFolder|chooseExportFolder|setExportFolderPreset|openExportFolder|setAutoStart|bindDataRecoveryKey|exportDataRecoveryKey|saveBackupDirectory|chooseBackupDirectory|resetBackupDirectory|openBackupDirectory|saveStageOrder|saveStageTemplates|deleteProcurementMethod|toggleProcurementMethod|moveProcurementMethod|editPurchaserCategory|deactivatePurchaserCategory|sendRecipientGroupTest|sendReminderTestEmail|retryGuaranteeMail)$/.test(name))) return 'admin';
-    if (calls.some(name => /^(?:editCurrentProject|saveEditProject|saveProjectInfo|toggleStage|completeStage|doCompleteStage|saveStageAndClose|saveStageFromSlide|toggleStageCompleted|syncStageCompleted|toggleSkipFromRow|syncSkipStage|toggleSkipStage|toggleStageChecklist|saveNoDeposit|toggleDepositRow|enterBatchMode|batchSetPlannedDate|batchCompleteSelected|doBatchSetDateV2|openBatchAdvanceDialog|doBatchAdvance|addChecklistItem|editChecklistItem|deleteChecklistItem|showRegistrationForm|showRegistrationImportDialog|deleteRegistration|showLotForm|deleteLot|showLotRuleForm|showBidResultForm|deleteBidResult|showNoticeForm|deleteNotice|showInvoiceForm|deleteInvoice|showArchiveForm|showArchiveCatalogForm|showBulkArchiveForm|deleteArchive|deleteArchiveCatalogItem|showClarificationForm|deleteClarification|showComplaintForm|showComplaintEventForm|deleteComplaint|deleteComplaintEvent|resolveComplaint|escalateComplaint|showManualLotFlowForm|showRestoreLotForm|showProjectWorkflowEditor|editCloseReason|reopenProject|setCloseType|saveOnlineBiddingInline|confirmTenderRoster|showTenderSupplierForm|showGuaranteeAmountForm|showGuaranteePaymentForm|showGuaranteeRefundForm|showGuaranteeResumeForm|showGuaranteeRuleForm|showGuaranteeSpecialForm|showGuaranteeRecalculation|tgSave|bdConfirmDeadline|bdUpdateRule|bdChangeStatus|bdSaveSettings)$/.test(name))) return 'edit_projects';
+    if (calls.some(name => /^(?:editCurrentProject|saveEditProject|saveProjectInfo|toggleStage|completeStage|doCompleteStage|saveStageAndClose|saveStageFromSlide|toggleStageCompleted|syncStageCompleted|toggleSkipFromRow|syncSkipStage|toggleSkipStage|toggleStageChecklist|saveNoDeposit|toggleDepositRow|enterBatchMode|batchSetPlannedDate|batchCompleteSelected|doBatchSetDateV2|openBatchAdvanceDialog|doBatchAdvance|addChecklistItem|editChecklistItem|deleteChecklistItem|showRegistrationForm|showRegistrationImportDialog|deleteRegistration|showLotForm|deleteLot|showLotRuleForm|showBidResultForm|deleteBidResult|showNoticeForm|deleteNotice|showInvoiceForm|deleteInvoice|showArchiveForm|showArchiveCatalogForm|toggleProcurementArchive|showBulkArchiveForm|deleteArchive|deleteArchiveCatalogItem|showClarificationForm|deleteClarification|showComplaintForm|showComplaintEventForm|deleteComplaint|deleteComplaintEvent|resolveComplaint|escalateComplaint|showManualLotFlowForm|showRestoreLotForm|showProjectWorkflowEditor|editCloseReason|reopenProject|setCloseType|saveOnlineBiddingInline|confirmTenderRoster|showTenderSupplierForm|showGuaranteeAmountForm|showGuaranteePaymentForm|showGuaranteeRefundForm|showGuaranteeResumeForm|showGuaranteeRuleForm|showGuaranteeSpecialForm|showGuaranteeRecalculation|tgSave|bdConfirmDeadline|bdUpdateRule|bdChangeStatus|bdSaveSettings)$/.test(name))) return 'edit_projects';
     if (node.matches?.(':is(#infoContent .info-form, #slideBody .stage-editor, #slideBody .biz-sec) :is(input:not([type="hidden"]):not([type="search"]), select, textarea, .pm-datetime-trigger, .pm-select-trigger)')) return 'edit_projects';
     if (node.matches?.('#settingsContent .settings-card:not(:has(.appearance-preferences)) :is(input:not([type="hidden"]):not([type="search"]), select, textarea, .pm-datetime-trigger, .pm-select-trigger)')) return 'admin';
     return '';
@@ -327,6 +331,7 @@ function syncApplicationAccess(value) {
     const limited = status.mode !== 'full';
     if (!limited) {
         document.getElementById('appAccessBanner')?.remove();
+        if (typeof MobileWorkspace !== 'undefined') MobileWorkspace.syncAccessBanner();
         applicationAccessObserver?.disconnect();applicationAccessObserver = null;
         document.querySelectorAll('[data-access-disabled]').forEach(node => setAccessControlRestriction(node, 'accessDisabled', false));
         refreshAccountAccessControls();
@@ -339,6 +344,7 @@ function syncApplicationAccess(value) {
     }
     host.innerHTML = `<strong>${status.mode === 'read_only' ? '当前为只读状态' : '当前授权不可用'}</strong><p>${escHtml(status.message || '请核对授权状态后继续办理。')}</p><button type="button" class="btn btn-secondary btn-sm">刷新授权状态</button>`;
     host.querySelector('button').onclick = () => refreshApplicationAccess(true);
+    if (typeof MobileWorkspace !== 'undefined') MobileWorkspace.syncAccessBanner();
     refreshApplicationAccessControls();
     if (!applicationAccessObserver && typeof MutationObserver === 'function') {
         applicationAccessObserver = new MutationObserver(refreshApplicationAccessControls);
@@ -752,7 +758,14 @@ function toggleSidebar() {
     sidebar.classList.add('open');
     document.getElementById('sidebarBackdrop')?.classList.add('open');
     syncSidebarAccessibility();
-    activateDialogFocus(sidebar, closeSidebar);
+    const browse = document.getElementById('sidebarBrowse');
+    if (browse?.clientHeight) {
+        sidebar.querySelector('.sidebar-views-toggle')?.setAttribute('aria-expanded', 'false');
+        browse.scrollTop = 0;
+    }
+    const initialFocus = globalThis.matchMedia?.('(pointer: coarse)')?.matches
+        ? sidebar.querySelector('.sidebar-close') : null;
+    activateDialogFocus(sidebar, closeSidebar, initialFocus);
 }
 function closeSidebar({restoreFocus = true} = {}) {
     const sidebar = document.getElementById('sidebar');
@@ -1132,7 +1145,7 @@ function switchView(name, options = null) {
     if (name === 'settings') loadSettingsView();
     }
     playViewEnter(document.getElementById('view-' + name));
-    if (changed) {
+    if (changed || (options?.fromSidebar && document.getElementById('sidebar')?.classList.contains('open'))) {
         closeSidebar({restoreFocus: false});
         const target = document.querySelector(`#view-${name} h1`) || document.getElementById('view-' + name);
         target.setAttribute('tabindex', '-1');
@@ -1234,7 +1247,7 @@ function handleDialogFocus(event) {
     }
 }
 
-function activateDialogFocus(container, close) {
+function activateDialogFocus(container, close, initialFocus = null) {
     if (!dialogFocusStack.some(entry => entry.container === container)) {
         dialogFocusStack.push({container, close, returnFocus: document.activeElement});
     }
@@ -1246,7 +1259,8 @@ function activateDialogFocus(container, close) {
         document.addEventListener('focusin', handleDialogFocus, true);
         dialogFocusListenersReady = true;
     }
-    focusDialogStart(container);
+    initialFocus?.focus({preventScroll: true});
+    if (!initialFocus || document.activeElement !== initialFocus) focusDialogStart(container);
 }
 
 function releaseDialogFocus(container, {restoreFocus = true} = {}) {
@@ -1469,13 +1483,13 @@ function closeSlide() {
 .pm-icon--amber{--icon-main:#a86b22;--icon-soft:#fff0cd;--icon-accent:#f2c362}
 .pm-icon--rose{--icon-main:#ae526b;--icon-soft:#f9e0e8;--icon-accent:#e99db2}
 .pm-icon--neutral,.pm-icon--inherit{--icon-main:currentColor;--icon-soft:transparent;--icon-accent:currentColor}
-:root[data-theme="dark"] .pm-icon{--icon-contrast:#11241b}
-:root[data-theme="dark"] .pm-icon--blue{--icon-main:#93b9f2;--icon-soft:#263f60;--icon-accent:#517fb8}
-:root[data-theme="dark"] .pm-icon--indigo{--icon-main:#c4b6eb;--icon-soft:#3d3259;--icon-accent:#8f79c1}
-:root[data-theme="dark"] .pm-icon--teal{--icon-main:#8dd7c1;--icon-soft:#1c4840;--icon-accent:#4e9e88}
-:root[data-theme="dark"] .pm-icon--green{--icon-main:#8bd4a8;--icon-soft:#244834;--icon-accent:#51a171}
-:root[data-theme="dark"] .pm-icon--amber{--icon-main:#efc26b;--icon-soft:#504022;--icon-accent:#b99345}
-:root[data-theme="dark"] .pm-icon--rose{--icon-main:#efa9bf;--icon-soft:#52303e;--icon-accent:#b66e89}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon{--icon-contrast:#11241b}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon--blue{--icon-main:#93b9f2;--icon-soft:#263f60;--icon-accent:#517fb8}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon--indigo{--icon-main:#c4b6eb;--icon-soft:#3d3259;--icon-accent:#8f79c1}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon--teal{--icon-main:#8dd7c1;--icon-soft:#1c4840;--icon-accent:#4e9e88}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon--green{--icon-main:#8bd4a8;--icon-soft:#244834;--icon-accent:#51a171}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon--amber{--icon-main:#efc26b;--icon-soft:#504022;--icon-accent:#b99345}
+:root:is([data-theme="dark"],[data-theme="obsidian"]) .pm-icon--rose{--icon-main:#efa9bf;--icon-soft:#52303e;--icon-accent:#b66e89}
 .btn-primary .pm-icon--inherit{--icon-main:currentColor}
 .current-title [data-ui-icon]>.pm-icon{width:22px;height:22px;min-width:22px;vertical-align:-4px}
 .mini-status .pm-icon,.task-card .btn .pm-icon,.status-badge .pm-icon{width:14px;height:14px;min-width:14px;vertical-align:-2px}
@@ -1500,6 +1514,27 @@ function closeSlide() {
         document.addEventListener('change',event=>{if(event.target.tagName==='SELECT')preview(event.target);});
         window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
     }
+    // Decorative line icons in compact labels use the surrounding text colour.
+    const workspacePaths = Object.freeze({
+        default: 'M3 4h18v16H3z M3 9h18 M8 9v11',
+        blue: 'M3 16l5-8 4 6 3-4 6 8H3z',
+        green: 'M5 18C3 10 9 4 20 4c0 10-6 15-13 13 M4 20l10-10',
+        dark: 'M20 14a8.5 8.5 0 0 1-10-10A8.5 8.5 0 1 0 20 14z',
+        enterprise: 'M3 8h18v12H3z M8 8V5h8v3 M3 12c5 3 13 3 18 0 M11 14h2',
+        cobalt: 'M5 17h13a4 4 0 0 0 .5-8 6.5 6.5 0 0 0-12.6.5A3.8 3.8 0 0 0 5 17z',
+        teal: 'M9 8H4v10h10v-5 M10 4h10v10h-6 M8 16l8-8 M12 8h4v4',
+        obsidian: 'M8 3h8l5 8-9 10-9-10z M3 11h18 M8 3l4 18 4-18',
+        auto: 'M3 4h18v13H3z M12 17v3 M8 21h8',
+        active: 'M3 7V5h6l2 2h10v12H3z M6 14h3l2-3 2 5 2-3h3',
+        unopened: 'M5 4h14v16H5z M8 8h8 M8 12h5',
+        dueSoon: 'M3 6h18v15H3z M7 3v5 M17 3v5 M3 10h18 M7 14h3',
+        overdue: 'M12 3 22 20H2z M12 9v5 M12 17v.1',
+        completed: 'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18z M8 12l3 3 5-6',
+    });
+    function workspaceIcon(name) {
+        if (!Object.hasOwn(workspacePaths, name)) return '';
+        return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${workspacePaths[name]}"/></svg>`;
+    }
     function leadingIcon(text) {
         const match=/^([\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFFℹ][\uFE0F]?)\s+/u.exec(String(text));
         return match && icon(match[1]) ? match : null;
@@ -1511,7 +1546,7 @@ function closeSlide() {
         const suffix=leading?value.slice(leading[0].length):defaultGlyph===value?'':value;
         element.replaceChildren(image,document.createTextNode(suffix?' '+suffix:''));
     }
-    window.PMIcons={render,create:icon,label,describe,glyphs:[...icons.keys()],names:[...new Set(entries.map(e=>e[1]))]};
+    window.PMIcons={render,create:icon,workspace:workspaceIcon,label,describe,glyphs:[...icons.keys()],names:[...new Set(entries.map(e=>e[1]))]};
     if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 // ── Load & Render Projects ──
@@ -1551,15 +1586,20 @@ function setSidebarPage(page) {
     const nextPage = Math.max(0, Number(page) || 0);
     if (sidebarServerPagination.enabled && !sidebarRemoteSearchActive) {
         void loadAllProjects({yearScope: sidebarLoadedYearScope, page: nextPage + 1, preserveBusinessCache: true});
-        const list = document.getElementById('projectList');
-        if (list) {list.scrollTop = 0;list.tabIndex = -1;list.focus({preventScroll: true});}
-        return;
+    } else {
+        sidebarPage = nextPage;
+        sidebarRenderSignature = '';
+        renderSidebar();
     }
-    sidebarPage = nextPage;
-    sidebarRenderSignature = '';
-    renderSidebar();
     const list = document.getElementById('projectList');
-    if (list) {list.scrollTop = 0;list.tabIndex = -1;list.focus({preventScroll: true});}
+    if (!list) return;
+    list.scrollTop = 0;
+    const browse = document.getElementById('sidebarBrowse');
+    if (browse?.scrollTop > 0) {
+        browse.scrollTop += list.getBoundingClientRect().top - browse.getBoundingClientRect().top;
+    }
+    list.tabIndex = -1;
+    list.focus({preventScroll: true});
 }
 
 const sidebarProjectNumberCollator = new Intl.Collator('zh-CN', {
@@ -2132,9 +2172,9 @@ function renderSidebar() {
             || (sidebarFilter === 'soon' && projectHasSoon(p));
         const hidden = matchesSearch && matchesFilter && matchesMethod ? '' : 'display:none';
         const checked = selectedProjectIds.has(p.id) ? 'checked' : '';
-        const manageCheckbox = sidebarManageMode ? `<input type="checkbox" class="project-select-cb" data-pid="${p.id}" ${checked} onclick="event.stopPropagation();toggleProjectSelection(${p.id})" style="margin-right:8px;cursor:pointer">` : '';
+        const manageCheckbox = sidebarManageMode ? `<input type="checkbox" class="project-select-cb" aria-label="选择项目 ${escHtml(p.number)} ${escHtml(p.name)}" data-pid="${p.id}" ${checked} onclick="event.stopPropagation();toggleProjectSelection(${p.id})" style="margin-right:8px;cursor:pointer">` : '';
         const accessibleName = [p.number, p.name, status.text].filter(Boolean).join(' · ');
-        return `<div class="sidebar-project ${active}" data-project-id="${p.id}" role="button" tabindex="0" title="${escHtml(accessibleName)}" aria-label="${escHtml(accessibleName)}" style="${hidden}" onclick="${sidebarManageMode ? `toggleProjectSelection(${p.id})` : `selectProject(${p.id})`}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+        return `<div class="sidebar-project ${active}" data-project-id="${p.id}" role="button" tabindex="0" title="${escHtml(accessibleName)}" aria-label="${escHtml(accessibleName)}" style="${hidden}" onclick="${sidebarManageMode ? `toggleProjectSelection(${p.id})` : `selectProject(${p.id}, {fromSidebar: true})`}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
             ${manageCheckbox}
             <span class="project-badge" style="background:${color}"></span>
             <div class="project-info">
@@ -2466,10 +2506,10 @@ function ensureProjectTabRendered(name) {
     }
 }
 
-function renderProjectDetail(project, resetTab = false) {
+function renderProjectDetail(project, resetTab = false, fromSidebar = false) {
     if (typeof captureProjectInfoDraft === 'function') captureProjectInfoDraft();
     currentProject = project;
-    switchView('project');
+    switchView('project', {fromSidebar});
     renderSidebar();
     renderProjectTopbar();
     invalidateProjectTabRenders();
@@ -2478,7 +2518,7 @@ function renderProjectDetail(project, resetTab = false) {
 }
 
 // ── Select Project (缓存先显示，后台刷新) ──
-async function selectProject(pid, {preserveViewOnFailure=false} = {}) {
+async function selectProject(pid, {preserveViewOnFailure=false, fromSidebar=false} = {}) {
     document.getElementById('projectLoadError')?.remove();
     if (document.getElementById('docPreviewOverlay')?.classList.contains('open')
             && typeof closeDocPreview === 'function') {
@@ -2494,7 +2534,7 @@ async function selectProject(pid, {preserveViewOnFailure=false} = {}) {
     let dismissLoading = null;
 
     if (cached) {
-        renderProjectDetail(cached, true);
+        renderProjectDetail(cached, true, fromSidebar);
     } else if (!currentProject) {
         showViewLoading('boardContent');
         showViewLoading('timelineContent');
@@ -2514,7 +2554,7 @@ async function selectProject(pid, {preserveViewOnFailure=false} = {}) {
             || navigationVersion !== projectNavigationVersion
             || editVersion !== projectEditVersion
             || (cached && isEditingApplicationForm())) return false;
-        renderProjectDetail(result.project, !cached);
+        renderProjectDetail(result.project, !cached, fromSidebar && !cached);
         return Number(currentProject?.id) === key;
     } catch (error) {
         if (selectionVersion !== projectSelectionVersion
@@ -2733,13 +2773,13 @@ function renderBoard() {
             const dateStr = isSkipped ? '<span data-ui-icon="⚠️"></span> 不适用' : (s.completed_date ? stageDateTimeText(s.completed_at || s.completed_date) : (plannedDate(s) ? '计划:'+stageDateTimeText(s.planned_at) : '未设置计划时间'));
 
             // ── 批量模式复选框（仅待办阶段显示）──
-            let checkbox = '';
-            if (!s.completed && !s.skipped) {
-                checkbox = `<input type="checkbox" class="batch-cb" data-key="${escHtml(s.key)}" onclick="event.stopPropagation()" style="margin-right:6px;cursor:pointer;display:none">`;
-            }
-
             const definition = projectStageDefinition(s, p);
             const displayName = definition.name;
+            let checkbox = '';
+            if (!s.completed && !s.skipped) {
+                checkbox = `<input type="checkbox" class="batch-cb" aria-label="选择阶段 ${escHtml(displayName)}" data-key="${escHtml(s.key)}" onclick="event.stopPropagation()" style="margin-right:6px;cursor:pointer;display:none">`;
+            }
+
             const keyToken = stageKeyToken(s.key);
             return `<div class="${cls}" data-stage-key="${escHtml(s.key)}" onclick="openStageSlide(stageKeyFromToken('${keyToken}'))">
                 ${checkbox}
@@ -3288,7 +3328,7 @@ function renderTimeline() {
         html += `<div class="timeline-node ${challengeCls}">
             <div class="${dotCls}"><span data-ui-icon="${escHtml(definition.icon)}"></span></div>
             <div class="timeline-content" onclick="openStageSlide(stageKeyFromToken('${stageKeyToken(s.key)}'))">
-                <h4>${escHtml(displayName)}${isSkipped ? ' <span style="font-size:11px;color:var(--text3)">(不适用)</span>' : ''}</h4>
+                <h4><button type="button" class="card-open-action" onclick="event.stopPropagation();openStageSlide(stageKeyFromToken('${stageKeyToken(s.key)}'))">${escHtml(displayName)}</button>${isSkipped ? ' <span style="font-size:11px;color:var(--text3)">(不适用)</span>' : ''}</h4>
                 <div class="tl-status ${statusCls}">${statusText}</div>
                 ${s.notes ? `<div class="tl-notes">${escHtml(s.notes)}</div>` : ''}
                 ${challengeRow}
@@ -3460,7 +3500,7 @@ function renderAttachments() {
 
             html += `
             <div class="attachment-card ${typeClass}" data-id="${att.id}">
-                <input type="checkbox" class="attach-cb" data-id="${att.id}"
+                <input type="checkbox" class="attach-cb" aria-label="选择附件 ${escHtml(att.filename)}" data-id="${att.id}"
                        style="display:none;cursor:pointer;margin-right:8px"
                        onclick="event.stopPropagation()">
                 <div class="ac-icon"><span data-ui-icon="${escHtml(icon)}"></span></div>
@@ -3825,9 +3865,8 @@ function attachmentMediaKind(attachment) {
  * 打开文档预览（统一入口）
  * @param {number} aid - 附件ID
  */
-async function viewAttachment(aid) {
-
-    const att = findAttachmentById(aid);
+async function viewAttachment(aid, attachment = null) {
+    const att = attachment && Number(attachment.id) === Number(aid) ? attachment : findAttachmentById(aid);
     if (!att) {
         toast('❌ 找不到该附件', 'error');
         return;
@@ -3949,6 +3988,7 @@ function openDocPreview(att, fileType, aid, localSource = null) {
     _previewState = {
         type: fileType,
         fileId: aid,
+        attachment: att,
         fileName: att.filename,
         pageNum: 1,
         totalPages: 0,
@@ -4094,6 +4134,7 @@ function releaseAttachmentPreviewResources() {
     _previewState.sessionVersion = 0;
     _previewState.type = '';
     _previewState.fileId = null;
+    _previewState.attachment = null;
     _previewState.localSource = null;
     _previewState.fileName = '';
     _previewState.pageNum = 1;
@@ -4107,7 +4148,7 @@ function retryDocPreview() {
         openDocPreview(source.attachment, _previewState.type, null, source);
         return;
     }
-    const attachment = findAttachmentById(_previewState.fileId);
+    const attachment = _previewState.attachment || findAttachmentById(_previewState.fileId);
     if (attachment) openDocPreview(attachment, _previewState.type, _previewState.fileId);
 }
 
@@ -4119,6 +4160,7 @@ function closeDocPreview() {
     if (typeof releaseDialogFocus === 'function') releaseDialogFocus(overlay);
     else if (_previewReturnFocus?.isConnected) _previewReturnFocus.focus();
     _previewReturnFocus = null;
+    if (typeof MobileWorkspace !== 'undefined') MobileWorkspace.previewClosed();
 }
 
 function findAttachmentById(aid) {
@@ -5245,11 +5287,12 @@ function renderInfo() {
                 ${l.notes ? `<small>${escHtml(l.notes)}</small>` : ''}
             </div>
             <div class="info-lot-actions">
+                ${typeof engineeringLotEntry === 'function' ? engineeringLotEntry(l.id) : ''}
                 <button class="btn btn-sm btn-secondary" onclick="showLotForm(${l.id})">编辑</button>
                 <button class="btn btn-sm btn-danger" onclick="deleteLot(${l.id})">删除</button>
             </div>
         </div>
-    `).join('') : '<div class="info-lot-empty">暂无包/标段</div>';
+    `).join('') : typeof engineeringLotEntry === 'function' ? '' : '<div class="info-lot-empty">暂无包/标段</div>';
 
     container.innerHTML = `<div class="info-form">
         <div id="infoDraftNotice" class="muted" hidden>未保存草稿已在本次会话中保留，切换项目后可继续编辑。<button type="button" class="btn btn-sm btn-secondary" onclick="discardProjectInfoDraft()">放弃草稿</button></div>
@@ -5288,7 +5331,9 @@ function renderInfo() {
                 <label>包/标段</label>
                 <button class="btn btn-sm btn-primary" onclick="showLotForm()">+ 添加包/标段</button>
             </div>
-            <div class="info-lot-list">${lotsHtml}</div>
+            <div class="info-lot-list">${lotsHtml}
+                ${typeof engineeringLotEntry === 'function' && (!lots.length || p.engineering_lots?.some(item => !item.lot_id)) ? `<div class="info-lot-row"><div class="info-lot-main"><strong>${lots.length ? '原整体项目' : '整体项目'}</strong></div><div class="info-lot-actions">${engineeringLotEntry(0)}</div></div>` : ''}
+            </div>
         </div>
         <div class="form-group"><label for="infoNotes">备注</label><textarea id="infoNotes">${escHtml(p.notes)}</textarea></div>
         ${(p.is_terminated && (p.terminated_type === 'liubiao' || p.terminated_type === 'feibiao')) ? `
@@ -5780,6 +5825,7 @@ function renderStagePublicationLink(stage, project) {
         ${typeof electronicStageKind==='function' && electronicStageKind(s,p)==='registration' ? renderElectronicRegistration(p) : ''}
         ${stageHasModule(s, 'checklist', p) ? renderStageChecklist(s) : ''}
         ${renderStagePublicationLink(s,p)}
+        ${typeof engineeringStageEntry === 'function' && (stageHasModule(s,'bid_opening',p) || stageHasModule(s,'evaluation',p)) ? engineeringStageEntry(p) : ''}
         ${typeof electronicStageKind==='function' && electronicStageKind(s,p)==='opening' ? renderElectronicOpening(p) : ''}
         ${!refund && (stageHasModule(s,'bid_opening',p)||stageHasModule(s,'evaluation',p)||stageHasModule(s,'online_bidding',p)||stageHasModule(s,'result_publication',p)||stageHasModule(s,'bid_results',p)) && typeof renderParticipationSection==='function' ? renderParticipationSection(p,s) : ''}
         ${refund && typeof renderParticipationSection==='function' ? `<div data-refund-roster>${p.tender_guarantee ? renderParticipationSection(p,s) : ''}</div>` : ''}
@@ -5788,7 +5834,7 @@ function renderStagePublicationLink(stage, project) {
             var h="";
             if(stageHasModule(s,"clarification",p))h+=renderClarificationSection(p);
             if(stageHasModule(s,"bid_opening",p))h+=renderLotResponseSection(p);
-            if(stageHasModule(s,"registration",p) && !(typeof isElectronicTender==='function'&&isElectronicTender(p)))h+=`<div class="biz-sec"><div class="biz-bar"><span>供应商报名</span><span style="display:inline-flex;gap:6px;align-items:center"><select id="regExportScope" class="mini-select" style="width:110px;height:24px;font-size:12px"><option value="current">当前项目</option><option value="all">全部项目</option></select><button class="btn btn-xs" onclick="exportRegistrations()">导出</button><button class="btn btn-xs" onclick="showRegistrationImportDialog()">导入</button></span><button class="btn btn-xs btn-primary" aria-label="新增供应商报名" onclick="showRegistrationForm()">新增报名</button></div><div class="biz-body">${(p.registrations||[]).length?p.registrations.map(r=>{const m=r.registration_method||'线上报名';const isOnline=m==='线上报名';const mTag=`<span style="font-size:11px;padding:1px 6px;border-radius:8px;margin-right:4px;${isOnline?'background:#e6f4ea;color:#1a7f37':'background:#e8f0fe;color:#1a56c4'}">${isOnline?'线上报名':'现场报名/线下报名'}</span>`;const atts=(r.attachments||[]);const attHtml=atts.length?`<div class="biz-attach">${atts.map(a=>`<span class="att-chip"><span data-ui-icon='📎'></span> ${escHtml(a.filename)} <a href="javascript:void(0)" onclick="downloadAttachment(${a.id})" title="下载"><span data-ui-icon="⬇"></span></a>${(a.is_image||a.is_pdf||['doc','docx','xls','xlsx'].includes(a.extension||''))?`<a href="javascript:void(0)" onclick="viewAttachment(${a.id})" title="预览"><span data-ui-icon='👁'></span></a>`:''}<a href="javascript:void(0)" onclick="deleteAttachment(${a.id})" title="删除" style="color:var(--danger)"><span data-ui-icon='🗑'></span></a></span>`).join('')}</div>`:'';return `<div class="biz-row"><span>${mTag}${escHtml(r.company_name)} ${r.lot_number?"["+escHtml(r.lot_number)+"]":""}</span><a href="javascript:void(0)" onclick="showRegistrationForm(${r.id})">编辑</a> <a href="javascript:void(0)" onclick="deleteRegistration(${r.id})" style="color:var(--danger)">删除</a></div>${registrationMemberSummaryHtml(r)}${attHtml}${typeof renderOnlineRegistrationSlot === 'function' ? renderOnlineRegistrationSlot(r,p) : ''}`;}).join(""):"<div class=\"biz-none\">暂无报名记录</div>"}</div></div>`;
+            if(stageHasModule(s,"registration",p) && !(typeof isElectronicTender==='function'&&isElectronicTender(p)))h+=`<div class="biz-sec"><div class="biz-bar"><span>供应商报名</span><span style="display:inline-flex;gap:6px;align-items:center"><select id="regExportScope" aria-label="报名表导出范围" class="mini-select" style="width:110px;height:24px;font-size:12px"><option value="current">当前项目</option><option value="all">全部项目</option></select><button class="btn btn-xs" onclick="exportRegistrations()">导出</button><button class="btn btn-xs" onclick="showRegistrationImportDialog()">导入</button></span><button class="btn btn-xs btn-primary" aria-label="新增供应商报名" onclick="showRegistrationForm()">新增报名</button></div><div class="biz-body">${(p.registrations||[]).length?p.registrations.map(r=>{const m=r.registration_method||'线上报名';const isOnline=m==='线上报名';const mTag=`<span style="font-size:11px;padding:1px 6px;border-radius:8px;margin-right:4px;${isOnline?'background:#e6f4ea;color:#1a7f37':'background:#e8f0fe;color:#1a56c4'}">${isOnline?'线上报名':'现场报名/线下报名'}</span>`;const atts=(r.attachments||[]);const attHtml=atts.length?`<div class="biz-attach">${atts.map(a=>`<span class="att-chip"><span data-ui-icon='📎'></span> ${escHtml(a.filename)} <a href="javascript:void(0)" onclick="downloadAttachment(${a.id})" title="下载"><span data-ui-icon="⬇"></span></a>${(a.is_image||a.is_pdf||['doc','docx','xls','xlsx'].includes(a.extension||''))?`<a href="javascript:void(0)" onclick="viewAttachment(${a.id})" title="预览"><span data-ui-icon='👁'></span></a>`:''}<a href="javascript:void(0)" onclick="deleteAttachment(${a.id})" title="删除" style="color:var(--danger)"><span data-ui-icon='🗑'></span></a></span>`).join('')}</div>`:'';return `<div class="biz-row"><span>${mTag}${escHtml(r.company_name)} ${r.lot_number?"["+escHtml(r.lot_number)+"]":""}</span><a href="javascript:void(0)" onclick="showRegistrationForm(${r.id})">编辑</a> <a href="javascript:void(0)" onclick="deleteRegistration(${r.id})" style="color:var(--danger)">删除</a></div>${registrationMemberSummaryHtml(r)}${attHtml}${typeof renderOnlineRegistrationSlot === 'function' ? renderOnlineRegistrationSlot(r,p) : ''}`;}).join(""):"<div class=\"biz-none\">暂无报名记录</div>"}</div></div>`;
             if(stageHasModule(s,"bid_results",p)||stageHasModule(s,"result_publication",p))h+=renderStageBidResults(p);
             if(stageHasModule(s,"winning_notice",p))h+=`<div class="biz-sec"><div class="biz-bar"><span>${isOnlineProcurementProject(p)?'成交通知书领取':'中标通知书领取'}</span><button class="btn btn-xs btn-primary" aria-label="新增通知书领取记录" onclick="showNoticeForm()">+</button></div><div class="biz-body">${(p.notice_deliveries||[]).length?p.notice_deliveries.map(n=>`<div class="biz-row"><span>${escHtml(n.supplier_name)} ${n.lot_number?"["+escHtml(n.lot_number)+"]":""} <b>${escHtml(n.delivery_method || '')}</b></span><a href="javascript:void(0)" onclick="showNoticeForm(${n.id})">编辑</a></div>`).join(""):`<div class="biz-none">暂无${isOnlineProcurementProject(p)?'成交通知书':'中标通知书'}</div>`}</div></div>`;
             if(stageHasModule(s,"service_fee",p))h+=`<div class="biz-sec"><div class="biz-bar"><span>服务费发票</span><button class="btn btn-xs btn-primary" aria-label="新增服务费发票" onclick="showInvoiceForm()">+</button></div><div class="biz-body">${(p.service_fee_invoices||[]).length?p.service_fee_invoices.map(i=>`<div class="biz-row"><span>${escHtml(i.invoice_number||"发票")} ${i.lot_number?"["+escHtml(i.lot_number)+"]":""} ${i.amount?"¥"+i.amount.toLocaleString():""}</span><a href="javascript:void(0)" onclick="showInvoiceForm(${i.id})">编辑</a></div>`).join(""):"<div class=\"biz-none\">暂无发票</div>"}</div></div>`;
@@ -6284,7 +6330,7 @@ function procureCard(p) {
     const pct = Number(p.progress) || 0;
     return `<div class="procure-card ${isTerm ? 'procure-card-term' : ''}" onclick="selectProject(${p.id})">
         <div class="pc-number">${escHtml(p.number)}</div>
-        <div class="pc-name">${escHtml(p.name)}</div>
+        <div class="pc-name"><button type="button" class="card-open-action" onclick="event.stopPropagation();selectProject(${p.id})">${escHtml(p.name || p.number)}</button></div>
         <div class="pc-meta">
             <span class="mini-status ${st.cls}"><span data-ui-icon="${escHtml(st.icon)}"></span> ${st.text}</span>
             <span class="pc-progress${pct > 0 ? '' : ' is-zero'}" data-metric-zero="${pct > 0 ? 'false' : 'true'}" style="color:${pct > 0 ? getProgressColor(p.progress) : 'var(--text2)'}">${p.progress}%</span>
@@ -6984,6 +7030,7 @@ async function deleteCurrentProject() {
 
 // ── Init ──
 function logout() {
+    if (typeof MobileWorkspace !== 'undefined') MobileWorkspace.endSession();
     if (typeof stopDeviceAdmissionSummaryPolling === 'function') stopDeviceAdmissionSummaryPolling();
     if (typeof stopDeviceAdmissionPanelPolling === 'function') stopDeviceAdmissionPanelPolling();
     if (typeof stopNotificationPolling === 'function') stopNotificationPolling();
@@ -7951,7 +7998,7 @@ function openRecipientGroupDrawer(groupId) {
     overlay.className = 'recipient-group-drawer-overlay open';
     overlay.innerHTML = `<button class="recipient-group-drawer-backdrop" onclick="closeRecipientGroupDrawer()" aria-label="关闭"></button>
       <aside class="recipient-group-drawer" role="dialog" aria-modal="true" aria-label="编辑收件组">
-        <div class="recipient-group-drawer-head"><div><strong>${source ? '编辑收件组' : '新增收件组'}</strong><small>最多 20 个组，每组最多 20 个邮箱</small></div><button class="btn btn-icon" onclick="closeRecipientGroupDrawer()"><span data-ui-icon='✕'></span></button></div>
+        <div class="recipient-group-drawer-head"><div><strong>${source ? '编辑收件组' : '新增收件组'}</strong><small>最多 20 个组，每组最多 20 个邮箱</small></div><button type="button" class="btn btn-icon" aria-label="关闭收件组编辑" onclick="closeRecipientGroupDrawer()"><span data-ui-icon='✕'></span></button></div>
         <div class="recipient-group-drawer-body">
           <div class="setting-field"><label for="recipientGroupName">组名</label><input id="recipientGroupName" maxlength="40" value="${escHtml(recipientGroupDraft.name)}" placeholder="例如：项目负责人"></div>
           <div class="setting-field"><label for="recipientGroupEmails">收件邮箱</label><textarea id="recipientGroupEmails" rows="5" placeholder="每行一个邮箱">${escHtml(recipientGroupDraft.recipients.join('\n'))}</textarea><small>邮箱不区分大小写，重复地址会自动合并。</small></div>
@@ -8333,23 +8380,31 @@ function initUserUI() {
     const manage = document.getElementById('menuUserMgmt');if (manage) manage.style.display = account.role === 'admin' ? '' : 'none';
 }
 
-function closeUserMenu() {
-    document.getElementById('userMenu').classList.remove('open');
+function closeUserMenu({restoreFocus = false} = {}) {
+    const menu = document.getElementById('userMenu');
+    const trigger = menu.returnFocusElement || document.getElementById('userBtn');
+    menu.classList.remove('open');
     document.getElementById('userBtn').setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-expanded','false');
     document.removeEventListener('click', closeUserMenuOutside);
     document.removeEventListener('focusin', closeUserMenuOutside);
+    if (restoreFocus) trigger.focus({preventScroll:true});
+    menu.returnFocusElement = null;
 }
 function toggleUserMenu(e) {
     e.stopPropagation();
     const menu = document.getElementById('userMenu');
     if (menu.classList.contains('open')) return closeUserMenu();
+    const userMenuTrigger = e.target?.closest?.('#userBtn, [data-m-action="account"]') || document.getElementById('userBtn');
+    menu.returnFocusElement = userMenuTrigger;
     menu.classList.add('open');
-    document.getElementById('userBtn').setAttribute('aria-expanded', 'true');
+    userMenuTrigger.setAttribute('aria-expanded','true');
     document.addEventListener('click', closeUserMenuOutside);
     document.addEventListener('focusin', closeUserMenuOutside);
+    if (userMenuTrigger.dataset.mAction === 'account') menu.querySelector('button:not([disabled])')?.focus({preventScroll:true});
 }
 function closeUserMenuOutside(e) {
-    if (!e.target.closest?.('#userBtn, #userMenu')) closeUserMenu();
+    if (!e.target.closest?.('#userBtn, #userMenu, [data-m-action="account"]')) closeUserMenu();
 }
 
 // ── Change Password (self) ──
@@ -8443,7 +8498,7 @@ function renderUserList() {
           </div>
           <button class="btn btn-primary" onclick="showUserForm(0)">＋ 新增用户</button>
         </div>
-        <input class="user-search-input" id="userSearchInput" placeholder="搜索账号、姓名、角色或状态..." value="${escHtml(keyword)}" oninput="renderUserList()">
+        <input class="user-search-input" id="userSearchInput" aria-label="搜索账号、姓名、角色或状态" placeholder="搜索账号、姓名、角色或状态..." value="${escHtml(keyword)}" oninput="renderUserList()">
         <div class="user-list">${rows || '<div class="user-empty">没有匹配的用户</div>'}</div>
       </div>`;
     const search = document.getElementById('userSearchInput');
@@ -9486,10 +9541,10 @@ function complaintLotOptions(selected) {
 function addComplaintTargetRow(item={}) {
     const box = document.getElementById('compTargets'); if (!box) return;
     const row = document.createElement('div'); row.className = 'complaint-editor-row target-row';
-    row.innerHTML = `<button type="button" class="row-remove" onclick="this.parentElement.remove()" title="删除">×</button>
-      <div class="form-grid-2"><select class="target-type">${['采购人','招标代理机构','供应商','评审相关','采购文件','采购程序','采购结果','其他'].map(x=>`<option ${item.object_type===x?'selected':''}>${x}</option>`).join('')}</select><input class="target-name" placeholder="对象名称" value="${escHtml(item.object_name||'')}"></div>
-      <div class="form-grid-2"><select class="target-lot">${complaintLotOptions(item.lot_id)}</select><input type="date" class="target-deadline" value="${item.response_deadline||''}" title="要求回复日期"></div>
-      <textarea class="target-matter" rows="2" placeholder="涉及事项">${escHtml(item.matter||'')}</textarea><label class="inline-check"><input type="checkbox" class="target-needs" ${item.needs_statement?'checked':''}> 需要该对象提供说明材料</label>`;
+    row.innerHTML = `<button type="button" class="row-remove" onclick="this.parentElement.remove()" aria-label="删除该对象" title="删除该对象">×</button>
+      <div class="form-grid-2"><select class="target-type" aria-label="对象类型">${['采购人','招标代理机构','供应商','评审相关','采购文件','采购程序','采购结果','其他'].map(x=>`<option ${item.object_type===x?'selected':''}>${x}</option>`).join('')}</select><input class="target-name" aria-label="对象名称" placeholder="对象名称" value="${escHtml(item.object_name||'')}"></div>
+      <div class="form-grid-2"><select class="target-lot" aria-label="对象所属采购包">${complaintLotOptions(item.lot_id)}</select><input type="date" class="target-deadline" aria-label="要求回复日期" value="${item.response_deadline||''}" title="要求回复日期"></div>
+      <textarea class="target-matter" aria-label="涉及事项" rows="2" placeholder="涉及事项">${escHtml(item.matter||'')}</textarea><label class="inline-check"><input type="checkbox" class="target-needs" ${item.needs_statement?'checked':''}> 需要该对象提供说明材料</label>`;
     box.appendChild(row);
 }
 function collectComplaintTargets() {
@@ -9498,10 +9553,10 @@ function collectComplaintTargets() {
 function addComplaintIssueRow(item={}) {
     const box = document.getElementById('compIssues'); if (!box) return;
     const row = document.createElement('div'); row.className = 'complaint-editor-row issue-row';
-    row.innerHTML = `<button type="button" class="row-remove" onclick="this.parentElement.remove()" title="删除">×</button>
-      <div class="form-grid-2"><input class="issue-title" placeholder="事项标题" value="${escHtml(item.title||'')}"><select class="issue-lot">${complaintLotOptions(item.lot_id)}</select></div>
-      <input class="issue-target" placeholder="对应质疑对象" value="${escHtml(item.target_name||'')}"><textarea class="issue-content" rows="2" placeholder="具体内容">${escHtml(item.content||'')}</textarea>
-      <details><summary>依据与处理结论</summary><textarea class="issue-facts" rows="2" placeholder="事实依据">${escHtml(item.facts||'')}</textarea><textarea class="issue-basis" rows="2" placeholder="法律或采购文件依据">${escHtml(item.legal_basis||'')}</textarea><textarea class="issue-opinion" rows="2" placeholder="处理意见">${escHtml(item.handling_opinion||'')}</textarea><div class="form-grid-2"><select class="issue-conclusion">${['待认定','成立','不成立','部分成立','不予处理'].map(x=>`<option ${item.conclusion===x?'selected':''}>${x}</option>`).join('')}</select><label class="inline-check"><input type="checkbox" class="issue-affects" ${item.affects_result?'checked':''}> 影响采购结果</label></div></details>`;
+    row.innerHTML = `<button type="button" class="row-remove" onclick="this.parentElement.remove()" aria-label="删除该事项" title="删除该事项">×</button>
+      <div class="form-grid-2"><input class="issue-title" aria-label="事项标题" placeholder="事项标题" value="${escHtml(item.title||'')}"><select class="issue-lot" aria-label="事项所属采购包">${complaintLotOptions(item.lot_id)}</select></div>
+      <input class="issue-target" aria-label="对应质疑对象" placeholder="对应质疑对象" value="${escHtml(item.target_name||'')}"><textarea class="issue-content" aria-label="具体内容" rows="2" placeholder="具体内容">${escHtml(item.content||'')}</textarea>
+      <details><summary>依据与处理结论</summary><textarea class="issue-facts" aria-label="事实依据" rows="2" placeholder="事实依据">${escHtml(item.facts||'')}</textarea><textarea class="issue-basis" aria-label="法律或采购文件依据" rows="2" placeholder="法律或采购文件依据">${escHtml(item.legal_basis||'')}</textarea><textarea class="issue-opinion" aria-label="处理意见" rows="2" placeholder="处理意见">${escHtml(item.handling_opinion||'')}</textarea><div class="form-grid-2"><select class="issue-conclusion" aria-label="处理结论">${['待认定','成立','不成立','部分成立','不予处理'].map(x=>`<option ${item.conclusion===x?'selected':''}>${x}</option>`).join('')}</select><label class="inline-check"><input type="checkbox" class="issue-affects" ${item.affects_result?'checked':''}> 影响采购结果</label></div></details>`;
     box.appendChild(row);
 }
 function collectComplaintIssues() {
@@ -9586,7 +9641,7 @@ function renderArchiveCatalogSection(p){
     const items=p.archive_catalog||[], applicable=items.filter(x=>x.applicable), done=applicable.filter(x=>x.complete).length;
     const groups={};items.forEach(x=>(groups[x.category]||(groups[x.category]=[])).push(x));
     const groupHtml=Object.entries(groups).map(([category,list])=>`<div class="archive-group"><h4>${escHtml(category)}</h4>${list.map(x=>`<div class="archive-item ${!x.applicable?'muted':x.complete?'complete':''}"><input type="checkbox" class="archive-batch-check" value="${x.id}" onclick="updateArchiveSelectionCount()" aria-label="选择${escHtml(x.document_name)}"><div><b>${escHtml(x.document_name)}</b><p>${!x.applicable?'不适用':[x.has_original?'原件':'',x.has_scan?'扫描件':'',x.agency_copies?`代理留存${x.agency_copies}份`:'',x.purchaser_copies?`采购人${x.purchaser_copies}份`:'',x.transferred?'已移交':''].filter(Boolean).join(' · ')||'待核验'}${x.missing_reason?` · 缺失：${escHtml(x.missing_reason)}`:''}</p></div><div><button class="icon-text-btn" onclick="showArchiveCatalogForm(${x.id})">核验</button>${x.is_custom?`<button class="icon-text-btn danger" onclick="deleteArchiveCatalogItem(${x.id})">删除</button>`:''}</div></div>`).join('')}</div>`).join('');
-    return `<div class="biz-sec"><div class="biz-bar"><span>归档资料目录　${done}/${applicable.length}</span><button class="btn btn-xs btn-primary" onclick="showArchiveCatalogForm()">+ 自定义资料</button></div><div class="archive-progress"><span style="width:${applicable.length?Math.round(done/applicable.length*100):100}%"></span></div><div class="archive-bulk-bar"><label><input type="checkbox" id="archiveSelectAll" onchange="toggleAllArchiveItems(this.checked)"> 全选</label><span id="archiveSelectedCount">已选 0 项</span><button class="btn btn-xs btn-primary" onclick="showBulkArchiveForm()">批量核验</button></div><div class="biz-body archive-catalog">${groupHtml}</div></div><div class="biz-sec"><div class="biz-bar"><span>采购方存档资料移交</span></div><div class="biz-body"><div class="toggle-row" onclick="toggleProcurementArchive()"><div class="toggle-switch"><input type="checkbox" id="procArchiveSent" ${p.procurement_archive_sent?'checked':''} onclick="event.stopPropagation();toggleProcurementArchive()"><span class="toggle-slider toggle-success"></span></div><span class="toggle-label">${p.procurement_archive_sent?'已移交采购方存档资料':'尚未移交采购方存档资料'}</span>${p.procurement_archive_sent_date?`<small>${p.procurement_archive_sent_date}</small>`:''}</div></div></div>`;
+    return `<div class="biz-sec"><div class="biz-bar"><span>归档资料目录　${done}/${applicable.length}</span><button class="btn btn-xs btn-primary" onclick="showArchiveCatalogForm()">+ 自定义资料</button></div><div class="archive-progress"><span style="width:${applicable.length?Math.round(done/applicable.length*100):100}%"></span></div><div class="archive-bulk-bar"><label><input type="checkbox" id="archiveSelectAll" onchange="toggleAllArchiveItems(this.checked)"> 全选</label><span id="archiveSelectedCount">已选 0 项</span><button class="btn btn-xs btn-primary" onclick="showBulkArchiveForm()">批量核验</button></div><div class="biz-body archive-catalog">${groupHtml}</div></div><div class="biz-sec"><div class="biz-bar"><span>采购方存档资料移交</span></div><div class="biz-body"><label class="toggle-row"><span class="toggle-switch"><input type="checkbox" id="procArchiveSent" ${p.procurement_archive_sent?'checked':''} data-account-permission="edit_projects" onchange="toggleProcurementArchive(this)"><span class="toggle-slider toggle-success"></span></span><span class="toggle-label">${p.procurement_archive_sent?'已移交采购方存档资料':'尚未移交采购方存档资料'}</span>${p.procurement_archive_sent_date?`<small>${escHtml(p.procurement_archive_sent_date)}</small>`:''}</label></div></div>`;
 }
 function selectedArchiveIds(){return [...document.querySelectorAll('.archive-batch-check:checked')].map(x=>Number(x.value));}
 function updateArchiveSelectionCount(){const all=[...document.querySelectorAll('.archive-batch-check')],selected=all.filter(x=>x.checked);const text=document.getElementById('archiveSelectedCount');if(text)text.textContent=`已选 ${selected.length} 项`;const master=document.getElementById('archiveSelectAll');if(master){master.checked=all.length>0&&selected.length===all.length;master.indeterminate=selected.length>0&&selected.length<all.length;}}
@@ -9603,16 +9658,37 @@ function showArchiveCatalogForm(id){
     showModal(item?'核验归档资料':'添加自定义归档资料',html,async()=>{if(!item){const name=document.getElementById('archiveName').value.trim();if(!name){toast('请填写资料名称','warning');return false;}await api('POST',`/api/projects/${currentProject.id}/archive-catalog`,{category:document.getElementById('archiveCategory').value.trim(),document_name:name});}else{await api('PUT',`/api/projects/${currentProject.id}/archive-catalog/${id}`,{applicable:document.getElementById('archiveApplicable').checked,has_original:document.getElementById('archiveOriginal').checked,has_scan:document.getElementById('archiveScan').checked,transferred:document.getElementById('archiveTransferred').checked,agency_copies:document.getElementById('archiveAgencyCopies').value,purchaser_copies:document.getElementById('archivePurchaserCopies').value,missing_reason:document.getElementById('archiveMissing').value.trim(),notes:document.getElementById('archiveItemNotes').value.trim()});}closeModal();await refreshProject();reopenStageModule('archive');});
 }
 async function deleteArchiveCatalogItem(id){if(!await confirmDialog('删除归档项','确定删除这个自定义归档项？','删除','btn-danger'))return;await api('DELETE',`/api/projects/${currentProject.id}/archive-catalog/${id}`);await refreshProject();reopenStageModule('archive');}
-async function toggleProcurementArchive() {
+async function toggleProcurementArchive(control = document.getElementById('procArchiveSent')) {
     const p = currentProject;
-    if (!p) return;
-    const val = !p.procurement_archive_sent;
+    if (!p || !control || control.disabled) return;
+    const previous = Boolean(p.procurement_archive_sent);
+    if (!hasAccountPermission('edit_projects') || ['read_only','blocked'].includes(applicationAccessMode)) {
+        control.checked = previous;
+        return;
+    }
+    const val = !previous;
+    control.disabled = true;
     try {
         await api('PUT','/api/projects/'+p.id,{procurement_archive_sent: val});
-        toast(val ? '✅ 已标记寄出采购方存档资料' : '↩️ 已撤销寄出标记','success');
+        p.procurement_archive_sent = val;
+        control.checked = val;
+        const label = control.closest('.toggle-row')?.querySelector('.toggle-label');
+        if (label) label.textContent = val ? '已移交采购方存档资料' : '尚未移交采购方存档资料';
+        toast(val ? '已标记移交采购方存档资料' : '已撤销移交标记','success');
+    } catch(e) {
+        control.checked = previous;
+        toast('移交状态保存失败，'+e.message,'error');
+        return;
+    } finally {
+        control.disabled = !hasAccountPermission('edit_projects') || ['read_only','blocked'].includes(applicationAccessMode);
+    }
+    if (currentProject?.id !== p.id || !control.isConnected) return;
+    try {
         await refreshProject();
-        reopenStageModule('archive');
-    } catch(e) { toast('❌ '+e.message,'error'); }
+        if (currentProject?.id === p.id && control.isConnected) reopenStageModule('archive');
+    } catch {
+        toast('移交状态已保存，刷新失败，请稍后刷新项目','warning');
+    }
 }
 
 function showArchiveForm(id) {
@@ -9995,6 +10071,38 @@ function commandUrgencyLabel(item) {
     return `计划 ${commandDisplayPlan(item.plannedAt)}`;
 }
 
+function commandUsesWorkspaceTheme(theme = globalThis.document?.documentElement?.dataset?.theme) {
+    return ['enterprise', 'cobalt', 'teal', 'obsidian'].includes(theme);
+}
+
+function enterpriseProjectLink(id, name, number, stageKey) {
+    const stage = stageKey !== undefined;
+    return `<button type="button" class="enterprise-project-link" data-command-action="${stage ? 'open-project-stage' : 'select-project'}" data-project-id="${escHtml(String(id ?? ''))}"${stage ? ` data-stage-key="${escHtml(String(stageKey ?? ''))}"` : ''}>${escHtml(name || number || '未命名项目')}</button><small>${escHtml(number || '—')}</small>`;
+}
+
+function renderEnterpriseTasks(items) {
+    if (!items.length) return '<div class="command-empty">当前条件下暂无待办节点</div>';
+    const rows = items.map(item => {
+        const label = item.urgency === 'later' ? '待办理'
+            : item.urgency === 'overdue' && item.days === 0 ? '今日已逾期' : commandUrgencyLabel(item);
+        return `<tr><td>${enterpriseProjectLink(item.projectId, item.projectName, item.projectNumber, item.stageKey || '')}</td>
+            <td>${escHtml(item.stageName || '待处理阶段')}${item.responsiblePerson ? `<small>${escHtml(item.responsiblePerson)}</small>` : ''}</td>
+            <td><time datetime="${escHtml(String(item.plannedAt).replace(' ', 'T'))}">${escHtml(commandDisplayPlan(item.plannedAt))}</time></td>
+            <td><span class="enterprise-status urgency-${escHtml(item.urgency)}">${escHtml(label)}</span></td></tr>`;
+    }).join('');
+    return `<table class="enterprise-table enterprise-tasks" aria-label="待办节点"><thead><tr><th scope="col">项目名称</th><th scope="col">待办节点</th><th scope="col">计划时间</th><th scope="col">状态</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderEnterpriseProjects(projects, total) {
+    if (!projects.length) return '<div class="command-empty">暂无进行中项目</div>';
+    const rows = projects.slice(0,5).map(project => {
+        const value = Math.max(0, Math.min(100, Number(project.progress) || 0));
+        return `<tr><td>${enterpriseProjectLink(project.id, project.name, project.number)}</td><td>${escHtml(procurementProjectLabel(project))}</td><td><span class="enterprise-progress"><progress value="${value}" max="100" aria-label="项目进度"></progress>${value}%</span></td></tr>`;
+    }).join('');
+    const more = total > Math.min(projects.length,5) ? `<button type="button" class="command-project-more" data-command-action="open-metric-list" data-metric="active">查看全部 ${total} 个项目 →</button>` : '';
+    return `<table class="enterprise-table enterprise-projects" aria-label="进行中项目"><thead><tr><th scope="col">项目名称</th><th scope="col">采购方式</th><th scope="col">进度</th></tr></thead><tbody>${rows}</tbody></table>${more}`;
+}
+
 function renderPriorityAction(item) {
     const owner = item.responsiblePerson ? `负责人：${item.responsiblePerson}` : '负责人未指定';
     const planned = commandDisplayPlan(item.plannedAt);
@@ -10079,11 +10187,21 @@ function renderNearestNodeCountdown(node, now = new Date()) {
         : {days: parts.days, hours: parts.hours, minutes: parts.minutes, seconds: parts.seconds};
     const showSeconds = !overdue && parts.days === 0 && /开标|竞价/.test(node.stageName || node.stageKey || '');
     const countdown = showSeconds ? `<strong class="${overdue ? 'is-overdue' : ''}" role="timer" aria-label="${escHtml(commandCountdownLabel(parts))}"><b data-countdown-unit="days">${display.days}</b><small>天</small><b data-countdown-unit="hours">${String(display.hours).padStart(2, '0')}</b><small>时</small><b data-countdown-unit="minutes">${String(display.minutes).padStart(2, '0')}</b><small>分</small><b data-countdown-unit="seconds">${String(display.seconds).padStart(2, '0')}</b><small>秒</small></strong>` : `<time class="command-node-date" datetime="${escHtml(String(node.plannedAt))}">${escHtml(commandDisplayPlan(node.plannedAt))}</time>`;
+    const enterprise = commandUsesWorkspaceTheme();
+    const plan = commandDisplayPlan(node.plannedAt);
+    const clock = plan.match(/ (\d{2}:\d{2})$/);
+    const plannedTime = enterprise
+        ? `<time class="enterprise-node-plan" datetime="${escHtml(String(node.plannedAt).replace(' ', 'T'))}"><b>${escHtml(clock ? clock[1] : plan)}</b>${clock ? `<small>${escHtml(plan.slice(0, clock.index))}</small>` : ''}</time>`
+        : '';
+    const projectName = escHtml(node.projectName || '未命名项目');
+    const name = enterprise
+        ? `<button type="button" class="command-node-name" data-command-action="open-project-stage" data-project-id="${escHtml(String(node.projectId ?? ''))}" data-stage-key="${escHtml(String(node.stageKey ?? ''))}">${projectName}</button>`
+        : `<strong class="command-node-name" title="${escHtml(node.projectName || '')}">${projectName}</strong>`;
     const overdueBadge = overdue ? '<span class="command-node-status is-overdue">已逾期</span>' : '';
     return `<div class="command-node-countdown" data-command-deadline="${escHtml(String(node.plannedAt ?? ''))}" data-command-node-project="${escHtml(String(node.projectId ?? ''))}" data-command-node-stage="${escHtml(String(node.stageKey ?? ''))}">
-        <div class="command-node-time">${countdown}${overdueBadge}</div>
+        <div class="command-node-time">${plannedTime}${!enterprise || showSeconds ? countdown : ''}${overdueBadge}</div>
         <div class="command-node-meta">
-            <strong class="command-node-name" title="${escHtml(node.projectName || '')}">${escHtml(node.projectName || '未命名项目')}</strong>
+            ${name}
             <span class="command-node-number">${escHtml(node.projectNumber || '—')}</span>
         </div>
         <span class="command-node-watermark" aria-hidden="true">${escHtml(node.stageName || '')}</span>
@@ -10243,26 +10361,28 @@ function renderCommandCenterDashboard(model, now = new Date()) {
     const focus = (typeof commandDashboardKeyNodes === 'function' ? commandDashboardKeyNodes(now) : collectKeyNodes(typeof allProjects !== 'undefined' ? allProjects : [], now))[0] || null;
     const totalActionsCount = Number(model.actionsTotal ?? model.actions.length);
     const totalActiveCount = Number(model.metrics?.active ?? model.activeProjects.length);
-    return `<div class="command-dashboard command-dashboard-enter command-dashboard-v22">
-        <header class="command-page-intro">
+    const enterprise = commandUsesWorkspaceTheme();
+    const secondaryActions = `<button class="btn btn-secondary" data-command-action="batch-advance">批量推进</button>
+                <button class="btn btn-secondary" data-command-action="import-projects">导入项目</button>
+                <button class="btn btn-secondary" data-command-action="export">导出项目</button>`;
+    const actions = enterprise
+        ? `<details class="project-more-menu enterprise-actions"><summary class="btn btn-secondary project-more-trigger">更多操作 <span aria-hidden="true">▾</span></summary><div class="project-more-dropdown">${secondaryActions}</div></details>`
+        : secondaryActions;
+    const intro = `<header class="command-page-intro">
             <div>
                 <h1>总览看板</h1>
-                <p>查看待办事项、项目进度和临近节点。</p>
+                <p>${enterprise ? now.toLocaleDateString('zh-CN', {year:'numeric', month:'long', day:'numeric', weekday:'long'}) : '查看待办事项、项目进度和临近节点。'}</p>
             </div>
             <div class="command-page-actions">
-                <button class="btn btn-secondary" data-command-action="batch-advance">批量推进</button>
-                <button class="btn btn-secondary" data-command-action="import-projects">导入项目</button>
-                <button class="btn btn-secondary" data-command-action="export">导出项目</button>
+                ${actions}
                 <button class="btn btn-primary" data-command-action="new-project">＋ 新建项目</button>
             </div>
-        </header>
-
-        <section class="command-overview-grid">
-            <article class="command-panel command-action-queue">
+        </header>`;
+    const queue = `<article class="command-panel command-action-queue">
                 <div class="command-panel-head"><div><span>待办节点</span><small>按紧急程度排序，点击直接处理对应阶段</small></div><button type="button" class="btn btn-ghost btn-sm" data-command-action="open-metric-list" data-metric="pending">全部待办 ${totalActionsCount}</button></div>
                 <div id="commandTaskArea">${renderCommandTaskArea(model)}</div>
-            </article>
-            <article class="command-node-card" data-command-node-card>
+            </article>`;
+    const node = `<article class="command-node-card" data-command-node-card>
                 <i class="command-node-accent" aria-hidden="true"></i>
                 <header class="command-node-head">
                     <div class="command-node-title"><span class="command-node-dot" aria-hidden="true"></span>下一个关键节点</div>
@@ -10273,34 +10393,35 @@ function renderCommandCenterDashboard(model, now = new Date()) {
                 </header>
                 <div class="command-node-body">${renderNearestNodeCountdown(focus, new Date())}</div>
                 <p class="command-node-context">仅展示尚未到期的计划节点；${model.metrics.overdue ? `另有 ${model.metrics.overdue} 个逾期节点，请在逾期明细中处理。` : '当前没有逾期节点。'}</p>
-            </article>
-            <div class="command-metric-grid">
-                <button type="button" class="command-metric${Number(model.metrics.active) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="active" data-metric-zero="${Number(model.metrics.active) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>进行中</span><strong>${model.metrics.active}</strong> <small class="command-metric-unit">个项目</small></button>
-                <button type="button" class="command-metric info${Number(model.metrics.unopened) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="unopened" data-metric-zero="${Number(model.metrics.unopened) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>未开标项目</span><strong>${model.metrics.unopened}</strong> <small class="command-metric-unit">个项目</small></button>
-                <button type="button" class="command-metric warning${Number(model.metrics.dueSoon) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="dueSoon" data-metric-zero="${Number(model.metrics.dueSoon) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>7 天内节点</span><strong>${model.metrics.dueSoon}</strong> <small class="command-metric-unit">个节点</small></button>
-                <button type="button" class="command-metric danger${Number(model.metrics.overdue) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="overdue" data-metric-zero="${Number(model.metrics.overdue) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>逾期节点</span><strong>${model.metrics.overdue}</strong> <small class="command-metric-unit">个节点</small></button>
-                <button type="button" class="command-metric positive${Number(model.metrics.completed) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="completed" data-metric-zero="${Number(model.metrics.completed) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>已完成</span><strong>${model.metrics.completed}</strong> <small class="command-metric-unit">个项目</small></button>
-            </div>
-        </section>
-
-        <section class="command-content-grid">
-            <article class="command-panel command-risk-panel">
+            </article>`;
+    const metricIcon = name => enterprise
+        ? `<span class="workspace-metric-icon" aria-hidden="true">${globalThis.PMIcons?.workspace?.(name) || ''}</span>` : '';
+    const metrics = `<div class="command-metric-grid">
+                <button type="button" class="command-metric${Number(model.metrics.active) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="active" data-metric-zero="${Number(model.metrics.active) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>${metricIcon('active')}进行中</span><strong>${model.metrics.active}</strong> <small class="command-metric-unit">个项目</small></button>
+                <button type="button" class="command-metric info${Number(model.metrics.unopened) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="unopened" data-metric-zero="${Number(model.metrics.unopened) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>${metricIcon('unopened')}未开标项目</span><strong>${model.metrics.unopened}</strong> <small class="command-metric-unit">个项目</small></button>
+                <button type="button" class="command-metric warning${Number(model.metrics.dueSoon) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="dueSoon" data-metric-zero="${Number(model.metrics.dueSoon) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>${metricIcon('dueSoon')}7 天内节点</span><strong>${model.metrics.dueSoon}</strong> <small class="command-metric-unit">个节点</small></button>
+                <button type="button" class="command-metric danger${Number(model.metrics.overdue) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="overdue" data-metric-zero="${Number(model.metrics.overdue) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>${metricIcon('overdue')}逾期节点</span><strong>${model.metrics.overdue}</strong> <small class="command-metric-unit">个节点</small></button>
+                <button type="button" class="command-metric positive${Number(model.metrics.completed) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="completed" data-metric-zero="${Number(model.metrics.completed) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>${metricIcon('completed')}已完成</span><strong>${model.metrics.completed}</strong> <small class="command-metric-unit">个项目</small></button>
+            </div>`;
+    const risks = `<article class="command-panel command-risk-panel">
                 <div class="command-panel-head"><div><span>风险事项</span><small>逾期、质疑与投诉</small></div><b class="${riskProjects.length > 0 ? 'has-risk' : 'is-zero'}" data-metric-zero="${riskProjects.length > 0 ? 'false' : 'true'}">${riskProjects.length}</b></div>
                 <div class="command-risk-list">${riskProjects.map(project => `<button type="button" data-command-action="select-project" data-project-id="${escHtml(String(project.id ?? ''))}">
                     <span class="command-risk-dot"></span><span><strong>${escHtml(project.name)}</strong><small>${escHtml(project.number || '')} · ${escHtml(project.challenge_state || '存在逾期节点')}</small></span><i>→</i>
                 </button>`).join('') || '<div class="command-empty command-empty-positive">未发现高优先级风险</div>'}</div>
-            </article>
-            <article class="command-panel command-project-panel">
+            </article>`;
+    const active = `<article class="command-panel command-project-panel">
                 <div class="command-panel-head"><div><span>进行中项目</span><small>显示前 5 个，完整项目保留在侧栏与明细列表</small></div><b>${totalActiveCount}</b></div>
-                <div class="command-project-list">${renderActiveProjectList(model.activeProjects, '暂无进行中项目', 5, model.isAggregated ? totalActiveCount : null, model.activeMethodCounts || null)}</div>
-            </article>
-            <article class="command-panel command-insight-panel">
+                <div class="command-project-list">${enterprise ? renderEnterpriseProjects(model.activeProjects, totalActiveCount) : renderActiveProjectList(model.activeProjects, '暂无进行中项目', 5, model.isAggregated ? totalActiveCount : null, model.activeMethodCounts || null)}</div>
+            </article>`;
+    const methods = `<article class="command-panel command-insight-panel">
                 <div class="command-panel-head"><div><span>采购方式分布</span><small>全部项目，含已关闭；点击进入采购方式看板</small></div><b>${model.metrics.total}</b></div>
                 ${renderInsightBreakdown(model.insights)}
-            </article>
-            ${renderBusinessDeadlineOverview(model.deadlineOverview)}
-        </section>
-    </div>`;
+            </article>`;
+    const deadlines = renderBusinessDeadlineOverview(model.deadlineOverview);
+    const content = enterprise
+        ? `${metrics}<div class="enterprise-overview">${queue}<div class="enterprise-priorities">${node}${risks}</div>${active}${methods}</div>${deadlines}`
+        : `<section class="command-overview-grid">${queue}${node}${metrics}</section><section class="command-content-grid">${risks}${active}${methods}${deadlines}</section>`;
+    return `<div class="command-dashboard command-dashboard-enter command-dashboard-v22${enterprise ? ' enterprise-dashboard' : ''}">${intro}${content}</div>`;
 }
 
 function renderCommandTaskArea(model) {
@@ -10319,7 +10440,8 @@ function renderCommandTaskArea(model) {
     }
     const summary = totalCount > preview.length
         ? `显示前 ${preview.length} 条，共 ${totalCount} 个节点` : `${totalCount} 个节点`;
-    return `<div class="command-task-filters" role="group" aria-label="筛选待办节点">${Object.entries(labels).map(([key,label])=>`<button type="button" data-command-action="filter-tasks" data-command-filter="${key}" aria-pressed="${key===commandTaskFilter}" class="${key===commandTaskFilter?'active':''}">${label}</button>`).join('')}<span>${summary}</span></div><div class="command-action-list">${preview.map(renderPriorityAction).join('') || '<div class="command-empty">当前条件下暂无待办节点</div>'}</div>`;
+    const list = commandUsesWorkspaceTheme() ? renderEnterpriseTasks(preview) : `<div class="command-action-list">${preview.map(renderPriorityAction).join('') || '<div class="command-empty">当前条件下暂无待办节点</div>'}</div>`;
+    return `<div class="command-task-filters" role="group" aria-label="筛选待办节点">${Object.entries(labels).map(([key,label])=>`<button type="button" data-command-action="filter-tasks" data-command-filter="${key}" aria-pressed="${key===commandTaskFilter}" class="${key===commandTaskFilter?'active':''}">${label}</button>`).join('')}<span>${summary}</span></div>${list}`;
 }
 
 function filterCommandTasks(filter) {
@@ -10555,10 +10677,10 @@ function ensureCommandPalette() {
                 <span aria-hidden="true">⌕</span>
                 <input id="commandPaletteInput" autocomplete="off" placeholder="搜索项目、编号、采购人或命令" aria-label="搜索项目或命令" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="commandPaletteResults">
                 <kbd>Esc</kbd>
+                <button class="command-palette-close" type="button" aria-label="关闭命令面板">关闭</button>
             </div>
             <div id="commandPaletteStatus" class="sr-only" role="status" aria-live="polite"></div>
             <div id="commandPaletteResults" class="command-palette-results" role="listbox" aria-label="项目与命令搜索结果"></div>
-            <button class="command-palette-close" type="button" aria-label="关闭命令面板">关闭</button>
         </section>`;
     overlay.addEventListener('click', event => {
         if (event.target === overlay || event.target.closest('.command-palette-close')) {
@@ -10881,7 +11003,7 @@ function resetCommandCarousel(root = document) {
     if (nodes.length < 2 || commandCarouselPaused) return;
     if ((typeof effectiveMotionPreference==='function'?effectiveMotionPreference()!=='normal':globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) return;
     commandCarouselTimer = setInterval(() => {
-        if (commandCarouselPaused) return;
+        if (commandCarouselPaused || card.contains?.(globalThis.document?.activeElement)) return;
         const now = new Date();
         const fresh = typeof commandDashboardKeyNodes === 'function' ? commandDashboardKeyNodes(now) : collectKeyNodes(typeof allProjects !== 'undefined' ? allProjects : [], now);
         if (fresh.length < 2) {
@@ -11129,6 +11251,8 @@ function installCommandActionDelegation(root = document) {
         }
         const control = event.target?.closest?.('[data-command-action]');
         if (control) {
+            const menu = control.closest?.('.enterprise-actions[open]');
+            if (menu) { menu.open = false; menu.querySelector('summary')?.focus({preventScroll:true}); }
             dispatchCommandAction(control);
             return;
         }
@@ -12909,7 +13033,7 @@ const ONLINE_BIDDING_STEPS = [
     ['registration_end', '报名与审核', '👥', ['registration'], 'roster_locked', '逐家审核报名资料；报名截止后确认最终参竞名单'],
     ['online_quotation', '一次报价竞价', '⏳', [], 'verified', '外部平台一次报价，最低价成交；全部报完或到截止时间结束，需核对平台结果'],
     ['result_announced', '成交结果公示', '🏆', ['result_publication'], 'publication_done', '核对最低价供应商后在平台公示，登记公示凭证'],
-    ['online_fee_notice', '服务费与成交通知书', '💰', ['service_fee', 'winning_notice'], 'notice_delivered', '先确认服务费到账，再签发、送达成交通知书'],
+    ['online_fee_notice', '服务费与成交通知书', '💰', ['service_fee', 'winning_notice'], 'notice_delivered', '公示确认后可完成本阶段，到账和通知书资料可后补'],
     ['archived', '资料归档', '📦', ['archive'], 'archive_checked', '核对文件、协议、公告、审核资料、报价、公示、收费和通知书后归档'],
 ];
 
@@ -12937,6 +13061,11 @@ function discardOnlineBiddingDraft() {
     if(!host?.onlineState || host.onlineSaving)return;
     onlineBiddingDrafts.delete(`${host.dataset.projectId}:${host.dataset.stageKey}`);
     openStageSlide(host.dataset.stageKey);
+}
+
+function isCombinedOnlineFeeNotice(stage) {
+    return stage.key === 'online_fee_notice' ||
+        (stage.modules?.includes('service_fee') && stage.modules.includes('winning_notice'));
 }
 
 function onlineBiddingStageKind(stage, project) {
@@ -12979,11 +13108,17 @@ function onlineBiddingNoticeIssues(project) {
     return issues;
 }
 
-function onlineBiddingFeeStatusHtml(data,project,key) {
+function onlineBiddingFeeStatusHtml(data,project,key,combined=false) {
     const noticeIssues=onlineBiddingNoticeIssues(project);
     const feeConfirmed=!!(data.fee_received && data.fee_date && data.fee_reference);
-    const noticeStatus=!(project.notice_deliveries || []).length?'未登记':noticeIssues.length?'资料待补齐':data.notice_delivered?'已确认':'已登记，待完成阶段确认';
-    return `<section class="online-fee-progress" aria-label="收费与通知书办理状态"><h3>办理核对</h3><dl><div><dt>成交结果公示</dt><dd>${data.publication_done?'已确认':'待确认'}</dd></div><div><dt>服务费到账</dt><dd>${feeConfirmed?'已确认':'待确认'}</dd></div>${key==='service_fee'?'':`<div><dt>成交通知书</dt><dd>${noticeStatus}</dd></div>`}</dl><p role="status">${!feeConfirmed?'填写实际到账日期和凭证后，点击下方“保存并确认到账”。':key==='service_fee'?'到账信息已保存，可确认完成收费阶段。':noticeIssues.length?escHtml(noticeIssues.join('；')):'到账和通知书资料已齐备，可将阶段设为已完成后保存。'}</p></section>`;
+    const noticeStatus=!(project.notice_deliveries || []).length?'未登记':noticeIssues.length?'资料待补齐':data.notice_delivered?'已确认':combined?'已登记':'已登记，待完成阶段确认';
+    const feeOnlyStage=key==='service_fee' && !combined;
+    let guidance;
+    if (combined) guidance='成交结果公示确认后，可手动完成本阶段并继续归档。到账和通知书资料可后补。';
+    else if (!feeConfirmed) guidance='填写实际到账日期和凭证后，点击下方“保存并确认到账”。';
+    else if (feeOnlyStage) guidance='到账信息已保存，可确认完成收费阶段。';
+    else guidance=noticeIssues.length?noticeIssues.join('；'):'到账和通知书资料已齐备，可将阶段设为已完成后保存。';
+    return `<section class="online-fee-progress" aria-label="收费与通知书办理状态"><h3>办理核对</h3><dl><div><dt>成交结果公示</dt><dd>${data.publication_done?'已确认':'待确认'}</dd></div><div><dt>服务费到账</dt><dd>${feeConfirmed?'已确认':'待确认'}</dd></div>${feeOnlyStage?'':`<div><dt>成交通知书</dt><dd>${noticeStatus}</dd></div>`}</dl><p role="status">${escHtml(guidance)}</p></section>`;
 }
 
 function focusOnlineBiddingNotices() {
@@ -13015,7 +13150,8 @@ async function loadOnlineBiddingInline(stage,project) {
     try {
         const saved=await api('GET',`/api/projects/${pid}/online-bidding`);
         if(!host.isConnected || currentProject?.id!==pid || editingStageKey!==key)return;
-        host.onlineState={saved,project,key,kind};
+        const combined=kind==='fee' && isCombinedOnlineFeeNotice(stage);
+        host.onlineState={saved,project,key,kind,combined};
         const d=saved.data || {};
         const field=(name,label,type='text')=>`<div class="form-group"><label for="ob_${name}">${label}</label><input id="ob_${name}" data-ob-field="${name}" type="${type}" ${type==='datetime-local'?'step="1"':''} maxlength="2000" value="${escHtml(d[name] || '')}"></div>`;
         const card=(title,body)=>`<section class="stage-business-card"><h3>${title}</h3>${body}</section>`;
@@ -13040,7 +13176,13 @@ async function loadOnlineBiddingInline(stage,project) {
                 return `<fieldset data-ob-resolution="${lot.lot_id==null?'':Number(lot.lot_id)}"><legend>并列最低价：按平台结果处理</legend><label>平台确定的供应商<select data-ob-resolution-winner><option value="">待处理</option>${lot.quotes.filter(q=>q.amount===lot.amount).map(q=>`<option value="${q.registration_id}" ${r.registration_id===q.registration_id?'selected':''}>${escHtml(q.company_name)}</option>`).join('')}</select></label><label>处理依据<input data-ob-resolution-note value="${escHtml(r.note || '')}"></label></fieldset>`;
             }).join('');
         }
-        if(kind==='fee')html=`<div data-ob-fee-status>${onlineBiddingFeeStatusHtml(d,project,key)}</div>`+field('fee_date','实际到账日期','date')+field('fee_reference','到账凭证（编号或附件名称）')+`<div class="online-fee-actions"><button type="button" class="btn btn-primary" data-ob-confirm-fee data-account-permission="edit_projects" onclick="saveOnlineBiddingFee()">保存并确认到账</button>${key==='service_fee'?'':'<button type="button" class="btn btn-secondary" onclick="focusOnlineBiddingNotices()">查看／登记通知书</button>'}</div><p>先保存到账信息，再到下方通知书记录登记领取／寄出日期。两项齐备后，将本阶段设为已完成并保存。发票和金额仍在原收费记录中管理。</p>`;
+        if(kind==='fee') {
+            const noticeButton=combined || key!=='service_fee' ? '<button type="button" class="btn btn-secondary" onclick="focusOnlineBiddingNotices()">查看／登记通知书</button>' : '';
+            html=`<div data-ob-fee-status>${onlineBiddingFeeStatusHtml(d,project,key,combined)}</div>`
+                +field('fee_date','实际到账日期','date')+field('fee_reference','到账凭证（编号或附件名称）')
+                +`<div class="online-fee-actions"><button type="button" class="btn btn-primary" data-ob-confirm-fee data-account-permission="edit_projects" onclick="saveOnlineBiddingFee()">保存并确认到账</button>${noticeButton}</div>`
+                +'<p>确认或更正到账信息时，请填写实际到账日期和凭证，再点“保存并确认到账”。发票和金额在收费记录中管理。</p>';
+        }
         if(kind==='notice')html=`<div data-ob-fee-status>${onlineBiddingFeeStatusHtml(d,project,key)}</div><p>按下方通知书记录登记签发与送达，填写领取／寄出日期，收件供应商与成交结果保持一致。</p>`;
         if(saved.stale)html='<p role="alert">报名或采购包已变更，请重新核对报价结果。</p>'+html;
         if((d.verified && ['registration','quotation','publication'].includes(kind)) || kind==='quotation' && (project.bid_results || []).length)html+=field('correction_reason','更正已核对资料时填写原因');
@@ -13087,8 +13229,23 @@ function showOnlineBiddingSaveError(host,message,field) {
 }
 
 function readOnlineBiddingData(host,stageData,{draft=false,feeOnly=false}={}) {
-    const {saved,project,key,kind}=host.onlineState;
+    const {saved,project,key,kind,combined}=host.onlineState;
     const data=JSON.parse(JSON.stringify(saved.data || {}));
+    if (combined && !feeOnly) {
+        // A stage save may persist a draft. Only the explicit receipt action confirms or edits a receipt.
+        if (!data.fee_received) {
+            for (const name of ['fee_date','fee_reference']) {
+                const value=host.querySelector(`[data-ob-field="${name}"]`).value.trim();
+                if (value !== (data[name] || '')) data[name]=value;
+            }
+        }
+        if (data.fee_received && data.publication_done && !onlineBiddingNoticeIssues(project).length) {
+            data.notice_date=project.notice_deliveries.map(notice=>notice.pickup_date).sort().pop();
+            data.notice_reference=data.notice_reference || '已关联原通知书领取/送达记录';
+            data.notice_delivered=true;
+        }
+        return {data,reason:''};
+    }
     // Archiving uses the existing stage and checklist, not a second ledger flag.
     if(!feeOnly)data.archive_checked=false;
     const reason=host.querySelector('[data-ob-field="correction_reason"]')?.value.trim() || '';
@@ -13125,8 +13282,14 @@ async function saveOnlineBiddingInline(stageData,options={}) {
     if(host.onlineSaving)throw new Error('正在保存，请稍候');
     const {saved,project,key,kind}=state;
     if(currentProject?.id!==project.id || editingStageKey!==key)throw new Error('项目已切换，请重新打开阶段');
+    if(state.combined && stageData.completed && !stageData.skipped && !options.feeOnly && !saved.data?.publication_done) {
+        const message='请先在“成交结果公示”阶段确认公示';
+        captureOnlineBiddingDraft(host);
+        showOnlineBiddingSaveError(host,message);
+        throw new Error(message);
+    }
     const {data,reason}=readOnlineBiddingData(host,stageData,options);
-    if(['fee','notice'].includes(kind) && key!=='service_fee' && data.notice_delivered && !options.feeOnly) {
+    if(!state.combined && ['fee','notice'].includes(kind) && key!=='service_fee' && data.notice_delivered && !options.feeOnly) {
         const issues=[...(!data.fee_received?['请先保存并确认服务费到账']:[]),...onlineBiddingNoticeIssues(project)];
         if(issues.length) {
             captureOnlineBiddingDraft(host);
@@ -13161,7 +13324,7 @@ async function saveOnlineBiddingInline(stageData,options={}) {
         const response=await api('PUT',`/api/projects/${project.id}/online-bidding`,{revision:saved.revision,data,reason:reason || `阶段 ${key} 保存业务资料`,stage_key:key});
         state.saved=response;
         const status=host.querySelector('[data-ob-fee-status]');
-        if(status)status.innerHTML=onlineBiddingFeeStatusHtml(response.data || {},project,key);
+        if(status)status.innerHTML=onlineBiddingFeeStatusHtml(response.data || {},project,key,state.combined);
         host.querySelector('[data-ob-save-error]')?.remove();
         onlineBiddingDrafts.delete(`${project.id}:${key}`);
     }catch(error){
@@ -15269,7 +15432,9 @@ async function loadStageQuantityCard(project, stage) {
 }
 // ── Account and device scoped interface preferences ──
 const UI_PREFERENCE_DEFAULTS=Object.freeze({theme:'default',compact:false,preview:true,size:'standard',motion:'normal',home:'dashboard',sort:'active_first',sidebarFields:['number','progress'],dateFormat:'iso',weekStart:0,holidayDisplay:true});
-const UI_PREFERENCE_ENUMS={theme:['default','blue','green','dark','auto'],size:['small','standard','large'],motion:['normal','reduce','off'],home:['dashboard','calendar','procure'],sort:['active_first','number_asc','number_desc','progress_asc','progress_desc','next_plan'],dateFormat:['iso','chinese','slash']};
+const UI_THEME_CHOICES = [['default','默认浅色'],['blue','清爽蓝'],['green','护眼绿'],['dark','暗色'],['enterprise','企业工作台'],
+    ['cobalt','钴蓝云台'],['teal','松石协作'],['obsidian','曜石控制台'],['auto','跟随系统']];
+const UI_PREFERENCE_ENUMS={theme:UI_THEME_CHOICES.map(([key]) => key),size:['small','standard','large'],motion:['normal','reduce','off'],home:['dashboard','calendar','procure'],sort:['active_first','number_asc','number_desc','progress_asc','progress_desc','next_plan'],dateFormat:['iso','chinese','slash']};
 const uiPreferenceCache=new Map();
 let uiPreferenceMessage='';
 const uiThemeMedia=globalThis.matchMedia?.('(prefers-color-scheme: dark)');
@@ -15305,6 +15470,7 @@ function readUiPreferences(userId=uiPreferenceUserId()){
 function effectiveMotionPreference(){const motion=readUiPreferences().motion;return motion==='off'?'off':uiMotionMedia?.matches?'reduce':motion;}
 function applyUiPreferences(){
     const prefs=readUiPreferences();const root=document.documentElement;
+    const previousTheme=root.dataset.theme;
     root.dataset.theme=prefs.theme==='auto'?(uiThemeMedia?.matches?'dark':'default'):prefs.theme;
     root.dataset.themeMode=prefs.theme;root.dataset.uiSize=prefs.size;root.dataset.motion=effectiveMotionPreference();root.classList.toggle('compact-mode',prefs.compact);
     if(effectiveMotionPreference()!=='normal'&&typeof cleanupCommandCenterMotion==='function')cleanupCommandCenterMotion();
@@ -15312,6 +15478,15 @@ function applyUiPreferences(){
     document.querySelectorAll('[data-theme-option]').forEach(el=>{el.classList.toggle('active',el.dataset.themeOption===prefs.theme);el.setAttribute('aria-pressed',String(el.dataset.themeOption===prefs.theme));});
     document.querySelectorAll('[data-ui-preference]').forEach(el=>{el.value=String(prefs[el.dataset.uiPreference]);});
     const status=document.getElementById('uiPreferenceStatus');if(status)status.textContent=uiPreferenceMessage||'仅当前账户和设备；修改即时生效并保存在本地。';
+    if(previousTheme!==root.dataset.theme && typeof commandUsesWorkspaceTheme==='function' &&
+        commandUsesWorkspaceTheme(previousTheme || 'default')!==commandUsesWorkspaceTheme(root.dataset.theme) &&
+        typeof commandDashboardModel!=='undefined' && commandDashboardModel){
+        const dashboard=document.querySelector('#view-dashboard.active #dashboardContent');
+        if(dashboard){
+            dashboard.innerHTML=renderCommandCenterDashboard(commandDashboardModel);
+            initializeCommandCenterMotion(dashboard);
+        }
+    }
     return prefs;
 }
 function updateUiPreference(key,value){
@@ -15392,7 +15567,7 @@ function uiPreferenceEscape(value){return String(value??'').replace(/[&<>"']/g,c
 function renderAppearancePreferences(){
     const p=readUiPreferences(),escape=uiPreferenceEscape;
     const select=(key,label,values)=>`<label class="ui-preference-field">${label}<select data-ui-preference="${key}" data-immediate-setting onchange="updateUiPreference('${key}',this.value)">${values.map(([v,n])=>`<option value="${v}" ${p[key]===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
-    return `<section class="settings-card settings-card-wide appearance-preferences"><div class="settings-card-head"><div><h2>主题与显示</h2><p>仅当前账户和设备。个人偏好即时生效，系统配置仍须单独保存。</p></div></div><p id="uiPreferenceStatus" role="status">${escape(uiPreferenceMessage||'设置保存在当前访问设备；不跨设备同步。')}</p><div class="theme-grid">${[['default','默认浅色'],['blue','清爽蓝'],['green','护眼绿'],['dark','暗色'],['auto','跟随系统']].map(([v,n])=>`<button type="button" class="theme-option ${p.theme===v?'active':''}" data-theme-option="${v}" aria-pressed="${p.theme===v}" onclick="updateUiPreference('theme','${v}')"><span class="ui-theme-preview" data-preview-theme="${v}"><i></i><b></b><em></em></span><strong>${n}</strong></button>`).join('')}</div><div class="ui-preference-grid">${select('size','字号',[['small','小'],['standard','标准'],['large','大']])}${select('motion','动画',[['normal','正常'],['reduce','减少'],['off','关闭']])}</div><label class="setting-toggle"><input data-immediate-setting type="checkbox" ${p.compact?'checked':''} onchange="setCompactMode(this.checked)"><span></span><div><strong>紧凑显示</strong><small>减少卡片和列表留白。</small></div></label><label class="setting-toggle"><input data-immediate-setting type="checkbox" ${p.preview?'checked':''} onchange="setPreviewMode(this.checked)"><span></span><div><strong>内置预览</strong><small>在系统中预览支持的附件格式。</small></div></label></section><section class="settings-card settings-card-wide appearance-preferences"><h2>默认工作方式</h2><div class="ui-preference-grid">${select('home','默认首页',[['dashboard','总览看板'],['calendar','日历视图'],['procure','采购方式看板']])}${select('sort','侧栏项目排序',[['active_first','进行中优先'],['number_asc','编号升序'],['number_desc','编号降序'],['progress_asc','进度升序'],['progress_desc','进度降序'],['next_plan','最近待办计划']])}</div><fieldset class="ui-preference-fields"><legend>侧栏显示字段（名称和状态始终保留）</legend>${[['number','项目编号'],['method','采购方式与制度'],['nextPlan','下一节点计划'],['progress','进度']].map(([v,n])=>`<label><input data-immediate-setting type="checkbox" ${p.sidebarFields.includes(v)?'checked':''} onchange="setUiSidebarField('${v}',this.checked)">${n}</label>`).join('')}</fieldset><div class="settings-actions"><button class="btn btn-secondary btn-sm" onclick="setUiSidebarPreset('standard')">标准</button><button class="btn btn-secondary btn-sm" onclick="setUiSidebarPreset('simple')">精简</button><button class="btn btn-secondary btn-sm" onclick="setUiSidebarPreset('full')">完整</button></div></section><section class="settings-card settings-card-wide appearance-preferences"><h2>日期与日历</h2><div class="ui-preference-grid">${select('dateFormat','日期显示格式',[['iso','2026-10-18'],['chinese','2026年10月18日'],['slash','2026/10/18']])}<label class="ui-preference-field">每周起始日<select data-immediate-setting onchange="updateUiPreference('weekStart',Number(this.value))"><option value="0" ${p.weekStart===0?'selected':''}>星期日</option><option value="1" ${p.weekStart===1?'selected':''}>星期一</option></select></label></div><label class="procurement-check"><input data-immediate-setting type="checkbox" ${p.holidayDisplay?'checked':''} onchange="updateUiPreference('holidayDisplay',this.checked)">显示国家放假、调休补班标记与底色</label><p class="settings-note">只改变显示；业务期限、工作日计算与邮件发送规则保持原配置。</p><button class="btn btn-secondary btn-sm" onclick="resetUiPreferences()">恢复界面默认</button></section>`;
+    return `<section class="settings-card settings-card-wide appearance-preferences"><div class="settings-card-head"><div><h2>主题与显示</h2><p>仅当前账户和设备。个人偏好即时生效，系统配置仍须单独保存。</p></div></div><p id="uiPreferenceStatus" role="status">${escape(uiPreferenceMessage||'设置保存在当前访问设备；不跨设备同步。')}</p><div class="theme-grid">${UI_THEME_CHOICES.map(([v,n])=>`<button type="button" class="theme-option ${p.theme===v?'active':''}" data-theme-option="${v}" aria-pressed="${p.theme===v}" onclick="updateUiPreference('theme','${v}')"><span class="ui-theme-preview" data-preview-theme="${v}"><i></i><b></b><em></em></span><strong class="workspace-theme-name"><span class="workspace-theme-icon" aria-hidden="true">${globalThis.PMIcons?.workspace?.(v) || ''}</span>${n}</strong></button>`).join('')}</div><div class="ui-preference-grid">${select('size','字号',[['small','小'],['standard','标准'],['large','大']])}${select('motion','动画',[['normal','正常'],['reduce','减少'],['off','关闭']])}</div><label class="setting-toggle"><input data-immediate-setting type="checkbox" ${p.compact?'checked':''} onchange="setCompactMode(this.checked)"><span></span><div><strong>紧凑显示</strong><small>减少卡片和列表留白。</small></div></label><label class="setting-toggle"><input data-immediate-setting type="checkbox" ${p.preview?'checked':''} onchange="setPreviewMode(this.checked)"><span></span><div><strong>内置预览</strong><small>在系统中预览支持的附件格式。</small></div></label></section><section class="settings-card settings-card-wide appearance-preferences"><h2>默认工作方式</h2><div class="ui-preference-grid">${select('home','默认首页',[['dashboard','总览看板'],['calendar','日历视图'],['procure','采购方式看板']])}${select('sort','侧栏项目排序',[['active_first','进行中优先'],['number_asc','编号升序'],['number_desc','编号降序'],['progress_asc','进度升序'],['progress_desc','进度降序'],['next_plan','最近待办计划']])}</div><fieldset class="ui-preference-fields"><legend>侧栏显示字段（名称和状态始终保留）</legend>${[['number','项目编号'],['method','采购方式与制度'],['nextPlan','下一节点计划'],['progress','进度']].map(([v,n])=>`<label><input data-immediate-setting type="checkbox" ${p.sidebarFields.includes(v)?'checked':''} onchange="setUiSidebarField('${v}',this.checked)">${n}</label>`).join('')}</fieldset><div class="settings-actions"><button class="btn btn-secondary btn-sm" onclick="setUiSidebarPreset('standard')">标准</button><button class="btn btn-secondary btn-sm" onclick="setUiSidebarPreset('simple')">精简</button><button class="btn btn-secondary btn-sm" onclick="setUiSidebarPreset('full')">完整</button></div></section><section class="settings-card settings-card-wide appearance-preferences"><h2>日期与日历</h2><div class="ui-preference-grid">${select('dateFormat','日期显示格式',[['iso','2026-10-18'],['chinese','2026年10月18日'],['slash','2026/10/18']])}<label class="ui-preference-field">每周起始日<select data-immediate-setting onchange="updateUiPreference('weekStart',Number(this.value))"><option value="0" ${p.weekStart===0?'selected':''}>星期日</option><option value="1" ${p.weekStart===1?'selected':''}>星期一</option></select></label></div><label class="procurement-check"><input data-immediate-setting type="checkbox" ${p.holidayDisplay?'checked':''} onchange="updateUiPreference('holidayDisplay',this.checked)">显示国家放假、调休补班标记与底色</label><p class="settings-note">只改变显示；业务期限、工作日计算与邮件发送规则保持原配置。</p><button class="btn btn-secondary btn-sm" onclick="resetUiPreferences()">恢复界面默认</button></section>`;
 }
 function setUiSidebarField(key,checked){const fields=readUiPreferences().sidebarFields;updateUiPreference('sidebarFields',checked?[...fields,key]:fields.filter(v=>v!==key));}
 function setUiSidebarPreset(preset){updateUiPreference('sidebarFields',preset==='simple'?[]:preset==='full'?['number','method','nextPlan','progress']:['number','progress']);const host=document.getElementById('appearancePreferencesHost');if(host)host.innerHTML=renderAppearancePreferences();}
@@ -16020,20 +16195,38 @@ function renderElectronicRegistration(p){
     }).join('');
     return `<section class="biz-sec electronic-tender-section" data-electronic-registration="${Number(p.id)}"><div class="biz-bar"><span>报名有效性</span></div><div class="biz-body"><p data-electronic-cutoff>报名截止（北京时间）：${escHtml(electronicCutoffLabel(e))}</p><p data-electronic-availability>${ready?'请按平台结果确认报名是否有效。':'报名截止后核对平台结果。'}</p>${rows}<div data-electronic-error role="alert" hidden></div><button type="button" class="btn btn-primary" data-electronic-count-save data-account-permission="edit_projects" ${ready?'':'hidden disabled'} onclick="saveElectronicRegistration()">确认结果并完成报名阶段</button></div></section>`;
 }
+function tenderPriceTerms(pricing) {
+    if (pricing === 'reduction') return {label:'投标下浮率', unit:'%'};
+    if (pricing === 'rate') return {label:'投标费率', unit:'%'};
+    return {label:'投标报价', unit:'元'};
+}
 function renderElectronicOpening(p){
     const e=p.electronic_tender||{},quotes=e.quotes||{},draft=electronicDrafts.get(`${p.id}:opening`);
     const closed=new Set(e.closed_lot_ids||(p.lot_supplier_state?.items||[]).filter(x=>x.status==='liubiao').map(x=>x.lot_id));
     const rows=(p.registrations||[]).map(r=>{
-        const inactive=closed.has(r.lot_id);
-        const amount=inactive?`<div>原投标报价：${escHtml(quotes[r.id]||'未登记')} ${quotes[r.id]?'元':''}<p class="tg-muted">采购包已流标，历史记录只读保留。</p></div>`:
-            `<label>投标报价（元）<input type="text" inputmode="decimal" data-account-permission="edit_projects" data-electronic-quote="${Number(r.id)}" data-saved-value="${escHtml(quotes[r.id]??'')}" value="${escHtml(draft?.values[r.id]??quotes[r.id]??'')}" placeholder="未登记时留空"></label>`;
+        const inactive=closed.has(r.lot_id),savedPricing=e.pricing_by_lot?.[String(r.lot_id||0)]||'amount';
+        const pricing=(!inactive && draft?.pricing?.[r.id]) || savedPricing, terms=tenderPriceTerms(pricing);
+        const saved=String(quotes[r.id]??'');
+        const amount=inactive?`<div>原${terms.label}：${saved?escHtml(saved)+terms.unit:'未登记'}<p class="tg-muted">采购包已流标，历史记录只读保留。</p></div>`:
+            `<label>${terms.label}（${terms.unit}）<input type="text" inputmode="decimal" data-account-permission="edit_projects" data-electronic-quote="${Number(r.id)}" data-pricing="${escHtml(pricing)}" data-saved-pricing="${escHtml(savedPricing)}" data-saved-value="${escHtml(saved)}" value="${escHtml(draft?.values[r.id]??saved)}" placeholder="未登记时留空"></label>`;
         return `<div class="electronic-quote-row"><div><strong>${escHtml(r.company_name)}</strong><div class="tg-muted">${escHtml(r.lot_number||'整体项目')}</div>${inactive?'':`<button type="button" class="btn btn-sm btn-secondary" data-account-permission="edit_projects" onclick="showRegistrationForm(${Number(r.id)})">编辑公司信息</button>`}</div>${amount}</div>`;
     }).join('');
     const editable=(p.registrations||[]).some(r=>!closed.has(r.lot_id));
     return `<section class="biz-sec electronic-tender-section" data-electronic-opening="${Number(p.id)}"><div class="biz-bar"><span>解密供应商与报价</span><div class="tg-actions"><button type="button" class="btn btn-sm" data-account-permission="edit_projects" onclick="showRegistrationImportDialog()">导入供应商</button><button type="button" class="btn btn-primary btn-sm" data-account-permission="edit_projects" onclick="showRegistrationForm()">登记供应商</button></div></div><div class="biz-body"><p class="tg-muted">在交易平台解密后，登记供应商资料并填写报价，再核对下方实际参与及有效性。报价不自动确定中标人。</p>${rows||'<div class="biz-none">请登记解密后取得的具体供应商信息。</div>'}<div data-electronic-error role="alert" hidden></div>${editable?'<button type="button" class="btn btn-primary btn-sm" data-account-permission="edit_projects" onclick="saveElectronicQuotes()">保存报价</button>':''}</div></section>`;
 }
 
-function electronicError(message,error=null,kind=null){const node=document.querySelector('#slideBody [data-electronic-error]');if(node){node.hidden=false;node.className='settings-note warning';node.textContent=message;node.tabIndex=-1;node.focus({preventScroll:true});node.scrollIntoView?.({block:'nearest'});if(error?.status===409&&kind){const b=document.createElement('button');b.type='button';b.className='btn btn-secondary btn-sm';b.textContent='重新读取并核对草稿';const pid=currentProject.id;b.onclick=()=>reviewElectronicDraft(pid,kind);node.append(document.createElement('br'),b);}}else toast(message,'error');}
+function electronicError(message,error=null,kind=null,focus=true){
+    const node=document.querySelector('#slideBody [data-electronic-error]');
+    if(!node){toast(message,'error');return;}
+    node.hidden=false;node.className='settings-note warning';node.textContent=message;node.tabIndex=-1;
+    if(focus){node.focus({preventScroll:true});node.scrollIntoView?.({block:'nearest'});}
+    if(error?.status===409&&kind){
+        const button=document.createElement('button'),pid=currentProject.id;
+        button.type='button';button.className='btn btn-secondary btn-sm';button.textContent='重新读取并核对草稿';
+        button.onclick=()=>reviewElectronicDraft(pid,kind);
+        node.append(document.createElement('br'),button);
+    }
+}
 function initElectronicCutoff({rebind=true}={}){
     if(rebind)initElectronicDrafts();
     clearTimeout(electronicCutoffTimer);const p=currentProject,host=document.querySelector('[data-electronic-registration]');if(!p||!host)return;
@@ -16070,26 +16263,34 @@ async function saveElectronicRegistration(){
 }
 async function saveElectronicQuotes({silent=false}={}){
     const p=currentProject,host=document.querySelector('[data-electronic-opening]');if(!p||!host||String(p.id)!==host.dataset.electronicOpening)return true;
-    const fields=[...host.querySelectorAll('[data-electronic-quote]')],quotes=fields.map(el=>({registration_id:Number(el.dataset.electronicQuote),amount:el.value.trim()}));
-    if(!fields.some(el=>el.value.trim()!==el.dataset.savedValue))return true;
+    const controls=[...host.querySelectorAll('[data-electronic-quote]')],fields=controls.filter(electronicQuoteChanged);
+    if(!fields.length)return true;
+    if(host.engineeringStale || electronicDrafts.get(`${p.id}:opening`)?.needsReview){
+        electronicError('工程招标资料已更新，请先核对当前报价与原草稿。',{status:409},'opening');return false;
+    }
+    const quotes=fields.map(el=>({registration_id:Number(el.dataset.electronicQuote),amount:el.value.trim(),pricing:el.dataset.pricing||'amount'}));
     if(saveElectronicQuotes.pending)return false;
-    captureElectronicDrafts();const e=host.electronicState||p.electronic_tender;saveElectronicQuotes.pending=true;fields.forEach(el=>el.readOnly=true);
+    captureElectronicDrafts();const e=host.electronicState||p.electronic_tender;saveElectronicQuotes.pending=true;controls.forEach(el=>el.readOnly=true);
     try{
-        const result=await api('PUT',`/api/projects/${p.id}/electronic-tender/quotes`,{revision:e.revision,record_version:e.record_version,quotes});
+        const result=await api('PUT',`/api/projects/${p.id}/electronic-tender/quotes`,{revision:e.revision,record_version:e.record_version,pricing_by_lot:e.pricing_by_lot||{},quotes});
         p.electronic_tender=result;host.electronicState=result;electronicDrafts.delete(`${p.id}:opening`);
         if(currentProject?.id===p.id&&host.isConnected){fields.forEach((el,i)=>{const value=result.quotes[quotes[i].registration_id]??'';if(el.value.trim()===quotes[i].amount)el.value=value;el.dataset.savedValue=value;});if(!silent)toast('报价已保存','success');}return true;
-    }catch(error){if(currentProject?.id===p.id&&host.isConnected)electronicError(error.message,error,'opening');return false;}finally{saveElectronicQuotes.pending=false;fields.forEach(el=>el.readOnly=false);}
+    }catch(error){if(currentProject?.id===p.id&&host.isConnected)electronicError(error.message,error,'opening');return false;}finally{saveElectronicQuotes.pending=false;controls.forEach(el=>el.readOnly=false);}
 }
 
+function electronicQuoteChanged(el) {
+    return el.value.trim() !== el.dataset.savedValue || el.dataset.pricing !== el.dataset.savedPricing;
+}
 function captureElectronicDrafts(){
     for(const kind of ['registration','opening']){
         const host=document.querySelector(`[data-electronic-${kind}]`),e=host?.electronicState;if(!host||!e||host.closest('#slidePanel')?.classList.contains('open')===false)continue;
         const pid=host.dataset[kind==='registration'?'electronicRegistration':'electronicOpening'];
         const attr=kind==='registration'?'electronicCount':'electronicQuote',fields=[...host.querySelectorAll(kind==='registration'?'[data-electronic-count]':'[data-electronic-quote]')];
         const key=`${pid}:${kind}`;
-        if(fields.some(el=>el.value.trim()!==el.dataset.savedValue)){
-            const previous=electronicDrafts.get(key)||{revision:e.revision,record_version:e.record_version};
-            electronicDrafts.set(key,{...previous,values:Object.fromEntries(fields.map(el=>[el.dataset[attr],el.value]))});
+        const edited=kind==='opening'?fields.filter(electronicQuoteChanged):fields;
+        if(kind==='opening'?edited.length:fields.some(el=>el.value.trim()!==el.dataset.savedValue)){
+            const previous=electronicDrafts.get(key)||{revision:e.revision,record_version:e.record_version,pricing_by_lot:e.pricing_by_lot||{}};
+            electronicDrafts.set(key,{...previous,values:Object.fromEntries(edited.map(el=>[el.dataset[attr],el.value])),...(kind==='opening'?{pricing:Object.fromEntries(edited.map(el=>[el.dataset[attr],el.dataset.pricing||'amount']))}:{})});
         }else electronicDrafts.delete(key);
     }
 }
@@ -16098,7 +16299,7 @@ function initElectronicDrafts(){
     for(const kind of ['registration','opening']){
         const host=document.querySelector(`[data-electronic-${kind}="${p.id}"]`);if(!host)continue;
         const draft=electronicDrafts.get(`${p.id}:${kind}`);
-        host.electronicState=draft?{...p.electronic_tender,revision:draft.revision,record_version:draft.record_version}:p.electronic_tender;
+        host.electronicState=draft?{...p.electronic_tender,revision:draft.revision,record_version:draft.record_version,pricing_by_lot:draft.pricing_by_lot}:p.electronic_tender;
         host.querySelectorAll('[data-electronic-count],[data-electronic-quote]').forEach(el=>el.oninput=captureElectronicDrafts);
     }
 }
@@ -16137,12 +16338,58 @@ async function reviewElectronicDraft(pid,kind){
             currentProject.electronic_tender=latest;openStageSlide(key);return;
         }
         const resultLabel=value=>({true:'有效',false:'无效'}[String(value)]||'待确认');
-        const rows=Object.entries(draft.values).map(([id,value])=>kind==='registration'?`${id?'采购包'+id:'整体项目'}：最新${resultLabel(latest.results.find(x=>String(x.lot_id??'')===id)?.meets_minimum)}，草稿${resultLabel(value)}`:`${currentProject.registrations?.find(r=>String(r.id)===id)?.company_name||'供应商'+id}：最新${latest.quotes[id]||'未登记'}元，草稿${value||'未填写'}元`);
-        if(!await confirmDialog('重新核对电子标资料',rows.join('；')+'。保留这些草稿，重新读取当前项目后继续核对？此操作不会提交写入。'))return;
+        const discardIds=[];
+        const rows=Object.entries(draft.values).map(([id,value])=>{
+            if(kind==='registration')return `${id?'采购包'+id:'整体项目'}：最新${resultLabel(latest.results.find(x=>String(x.lot_id??'')===id)?.meets_minimum)}，草稿${resultLabel(value)}`;
+            const registration=currentProject.registrations?.find(r=>String(r.id)===id);
+            const current=latest.pricing_by_lot?.[String(registration?.lot_id||0)]||'amount', previous=draft.pricing?.[id]||'amount';
+            if(current!==previous)discardIds.push(id);
+            const saved=String(latest.quotes[id]??''), now=tenderPriceTerms(current), before=tenderPriceTerms(previous);
+            return `${registration?.company_name||'供应商'+id}：最新${now.label} ${saved?saved+now.unit:'未登记'}，草稿${before.label} ${value?value+before.unit:'未填写'}`;
+        });
+        const prompt=discardIds.length?'计价方式已改变，相应行将按新单位重新填写，其余草稿保留。继续读取？':'保留草稿，重新读取当前资料后继续核对？';
+        if(!await confirmDialog('重新核对电子标资料',rows.join('；')+'。'+prompt))return;
         if(currentProject?.id!==pid||editingStageKey!==key)return;
-        draft.revision=latest.revision;draft.record_version=latest.record_version;
-        await refreshProject();if(currentProject?.id!==pid)return;currentProject.electronic_tender=latest;openStageSlide(key);
+        await refreshProject();if(currentProject?.id!==pid||editingStageKey!==key)return;
+        for(const id of discardIds){delete draft.values[id];if(draft.pricing)delete draft.pricing[id];}
+        draft.revision=latest.revision;draft.record_version=latest.record_version;delete draft.needsReview;
+        draft.pricing_by_lot=latest.pricing_by_lot||{};
+        if(!Object.keys(draft.values).length)electronicDrafts.delete(`${pid}:${kind}`);
+        currentProject.electronic_tender=latest;openStageSlide(key);
     }catch(error){if(currentProject?.id===pid)electronicError(error.message);}
+}
+
+// The engineering editor and the opening drawer share one quote ledger. Refresh
+// only that section so unsaved stage dates, notes and checklists stay in place.
+async function syncEngineeringOpening(project) {
+    const host=document.querySelector(`[data-electronic-opening="${Number(project.id)}"]`);
+    project.electronic_tender=null;
+    if (!host?.closest('#slidePanel')?.classList.contains('open')) return;
+    captureElectronicDrafts();
+    host.engineeringStale=true;
+    const draftKey=`${project.id}:opening`;
+    try {
+        const latest=await api('GET',`/api/projects/${project.id}/electronic-tender`);
+        if (Number(currentProject?.id)!==Number(project.id)) return;
+        currentProject.electronic_tender=latest;
+        if (!host.isConnected || !host.closest('#slidePanel')?.classList.contains('open')) return;
+        const draft=electronicDrafts.get(draftKey);
+        if (!draft) {
+            host.outerHTML=renderElectronicOpening(currentProject);
+            initElectronicDrafts();
+        } else if (draft.needsReview || draft.revision!==latest.revision || draft.record_version!==latest.record_version ||
+            (currentProject.registrations || []).some(r=>(latest.pricing_by_lot?.[r.lot_id||0]||'amount')!==(draft.pricing_by_lot?.[r.lot_id||0]||'amount'))) {
+            draft.needsReview=true;
+            electronicError('工程招标资料已更新，开标报价草稿已保留。请核对当前值与草稿后再保存。',{status:409},'opening',false);
+        } else {
+            host.engineeringStale=false;
+        }
+    } catch(error) {
+        const draft=electronicDrafts.get(draftKey);
+        if (draft) draft.needsReview=true;
+        if (host.isConnected && Number(currentProject?.id)===Number(project.id))
+            electronicError(`工程招标已保存，开标报价读取失败。${error.message}`,{status:409},'opening',false);
+    }
 }
 // ── Recycle bin management (soft-deleted projects, attachments, complaints, clarifications) ──
 'use strict';
@@ -17057,7 +17304,8 @@ async function openNotificationTarget(nid) {
     const target = item.target || {};
     const pid = Number(target.project_id || item.project_id || 0);
     if (pid > 0 && typeof selectProject === 'function') {
-        await selectProject(pid);
+        if (typeof MobileWorkspace !== 'undefined') MobileWorkspace.revealNotification(pid,nid);
+        if (await selectProject(pid) === false) return;
         let tab = String(target.tab || 'board');
         let stageKey = String(target.stage_key || '');
         if (!stageKey && target.module === 'deposit_refund' && typeof stageKeyForModule === 'function') {
@@ -17073,7 +17321,10 @@ async function openNotificationTarget(nid) {
             switchProjectTab(tab);
         }
         if (stageKey && typeof openStageSlide === 'function') {
+            const navigation = typeof projectNavigationVersion === 'undefined' ? null : projectNavigationVersion;
             setTimeout(() => {
+                if (navigation !== null && projectNavigationVersion !== navigation) return;
+                if (typeof currentProject !== 'undefined' && currentProject && Number(currentProject.id) !== pid) return;
                 try { openStageSlide(stageKey); } catch (_) {}
             }, 120);
         }
@@ -18027,6 +18278,1406 @@ async function showSpecialResultForm(lotId) {
   }
   compactFilters(document.querySelector("#sidebar .sidebar-filters"));
 })();
+// ── 手机端项目与日程查询 ──
+globalThis.MobileProjectData = (() => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const beijingOffset = 8 * 60 * 60 * 1000;
+    let detailSequence = 0;
+
+    function today() {
+        return new Date(Date.now() + beijingOffset).toISOString().slice(0, 10);
+    }
+
+    function positiveInteger(value, fallback) {
+        const number = Number(value);
+        return Number.isSafeInteger(number) && number > 0 ? number : fallback;
+    }
+
+    async function list({query = '', filter = 'active', page = 1} = {}) {
+        const search = String(query).trim();
+        const status = filter === 'all' ? 'all' : 'active';
+        const sort = currentSidebarSortKey();
+        const requestedPage = positiveInteger(page, 1);
+        const params = new URLSearchParams({
+            year: 'all', status, sort, compact: '1', paginated: '1',
+            page: String(requestedPage), page_size: String(SIDEBAR_PAGE_SIZE),
+        });
+        if (search) params.set('q', search);
+        const response = await api('GET', '/api/projects?' + params);
+        if (Array.isArray(response)) {
+            const lower = search.toLowerCase();
+            const matches = response.filter(project => {
+                if (status === 'active' && !isActiveProjectSummary(project)) return false;
+                if (!lower) return true;
+                const fields = [project.number, project.name, project.purchaser, project.method,
+                    project.prepare_owner, project.review_owner, project.year];
+                return fields.join(' ').toLowerCase().includes(lower);
+            });
+            const sorted = sortUiProjects(matches, sort);
+            const start = (requestedPage - 1) * SIDEBAR_PAGE_SIZE;
+            return {items: sorted.slice(start, start + SIDEBAR_PAGE_SIZE), total: sorted.length,
+                page: requestedPage, pageSize: SIDEBAR_PAGE_SIZE, hasMore: start + SIDEBAR_PAGE_SIZE < sorted.length};
+        }
+        if (!Array.isArray(response?.items)) throw new Error('项目列表数据格式不正确');
+        const resultPage = positiveInteger(response.page, requestedPage);
+        const pageSize = positiveInteger(response.page_size, SIDEBAR_PAGE_SIZE);
+        const total = Number.isSafeInteger(response.total) && response.total >= 0 ? response.total : null;
+        return {items: response.items, total, page: resultPage, pageSize,
+            hasMore: response.has_more ?? (total !== null && resultPage * pageSize < total)};
+    }
+
+    async function detail(id) {
+        const version = ++detailSequence;
+        const key = positiveInteger(id, null);
+        if (key === null) throw new Error('项目编号无效');
+        try {
+            const result = await requestProjectDetail(key);
+            if (version !== detailSequence || !result.accepted) return null;
+            if (Number(result.project?.id) !== key) throw new Error('项目详情数据格式不正确');
+            return result.project;
+        } catch (error) {
+            if (version !== detailSequence) return null;
+            throw error;
+        }
+    }
+
+    function withClock(value, clock) {
+        return value && String(value).length === 10 && clock ? value + 'T' + clock : value;
+    }
+
+    function timing(value, legacyPlan = false) {
+        const raw = String(value || '').trim().replace(' ', 'T');
+        const instant = chartTimelineDate(raw);
+        if (!instant) return null;
+        const ms = instant.getTime();
+        const local = new Date(ms + beijingOffset).toISOString();
+        const day = local.slice(0, 10);
+        const timed = raw.includes('T');
+        let clock = timed ? local.slice(11, 16) : '';
+        // A legacy stage DATETIME stores a date-only plan and a local midnight identically.
+        // Completed-at, deadline strings and separate date/time fields retain their precision.
+        if (legacyPlan && /T00:00(?::00(?:\.0+)?)?$/.test(raw)) clock += '（时分待核）';
+        return {day, raw, ms, time: clock, label: formatDate(day) + (clock ? ' ' + clock : ''),
+            sortTime: timed ? ms : ms + dayMs - 1};
+    }
+
+    function stageEntry(stage, project, current, active, now) {
+        const definition = projectStageDefinition(stage, project);
+        const opening = definition.modules.includes('bid_opening');
+        const rawPlan = commandStageDate(stage);
+        const splitClock = rawPlan && String(rawPlan).length === 10 && stage.planned_time;
+        const plan = timing(withClock(rawPlan, splitClock), !splitClock);
+        const actual = timing(stage.completed_at || stage.completed_date);
+        const state = stage.template_removed ? 'removed' : stage.skipped ? 'skipped' : stage.completed ? 'done'
+            : stage === current ? 'current' : 'pending';
+        const pending = active && (state === 'current' || state === 'pending');
+        const overdue = Boolean(pending && plan && calendarEventStatus({planned_at: plan.raw}, plan.day, now).key === 'overdue');
+        return {opening, pending, plan, actual, step: {
+            key: definition.key, name: definition.name, state, plan: plan?.label || '',
+            completed: Boolean(stage.completed), skipped: Boolean(stage.skipped),
+            actual: actual?.label || '', venue: opening ? String(stage.opening_location || '').trim() : '',
+            isOpening: opening, overdue,
+        }};
+    }
+
+    function describe(project, stageKey = '') {
+        const active = isActiveProjectSummary(project);
+        const status = project.is_terminated ? projectStatusInfo(project).text : active ? '进行中' : '已完成';
+        const workspace = projectWorkspaceModel(project);
+        const stages = project.stages?.some(stage => stage.template_removed) ? orderProjectStages(project.stages) : workspace.stages;
+        const now = Date.now();
+        const entries = stages.map(stage => stageEntry(stage, project, workspace.currentStage, active, now));
+        const scheduled = entries.filter(row => row.pending && row.plan).sort((a, b) => a.plan.sortTime - b.plan.sortTime);
+        const done = entries.filter(row => row.step.completed && !row.step.skipped);
+        const last = done.filter(row => row.actual).sort((a, b) => b.actual.ms - a.actual.ms)[0];
+        const openings = entries.filter(row => row.opening);
+        const selected = openings.find(row => row.step.key === stageKey)
+            || scheduled.find(row => row.opening)
+            || openings.find(row => row.pending)
+            || done.filter(row => row.opening).sort((a, b) =>
+                (b.actual?.ms ?? b.plan?.ms ?? -Infinity) - (a.actual?.ms ?? a.plan?.ms ?? -Infinity))[0];
+        const current = entries.find(row => row.step.state === 'current');
+        return {id: project.id, number: project.number || '', name: project.name || '', buyer: project.purchaser || '',
+            method: procurementProjectLabel(project), status, currentStage: active ? current?.step.name || project.current_stage_name || '未初始化流程' : status,
+            next: scheduled[0]?.step || null, last: last?.step || null,
+            opening: selected ? {...selected.step, historical: selected.step.completed && !selected.step.skipped} : null,
+            steps: entries.map(row => row.step), files: Array.isArray(project.attachments) ? project.attachments : []};
+    }
+
+    function calendarOpening(event, key) {
+        if (typeof event.is_opening === 'boolean') return event.is_opening;
+        if (event.opening_location) return true;
+        const project = projectById.get(Number(event.project_id));
+        return stageHasModule(key, 'bid_opening', project || {method: event.method});
+    }
+
+    function calendarEntry(event, cellDate, now) {
+        const kind = event.kind || 'stage';
+        const stageKey = String(event.stage_key || event.key || event.stage_name || '');
+        const plan = timing(withClock(event.planned_at || event.date_str || cellDate, event.planned_time || event.time), kind === 'stage');
+        const date = plan?.day || cellDate;
+        const opening = kind === 'stage' && calendarOpening(event, stageKey);
+        const metadata = calendarEventMetadata(event);
+        const label = typeof event.is_opening === 'boolean' && event.stage_name && event.stage_name !== stageKey
+            ? event.stage_name : metadata.name;
+        let status = calendarEventStatus(event, cellDate, now).label;
+        if (event.template_removed) status = event.completed || event.skipped ? status + ' · 已移除' : '已移除';
+        const item = {projectId: positiveInteger(event.project_id, null), projectName: event.project_name || event.name || '',
+            projectNumber: event.project_number || event.number || '', stageKey, label, time: plan?.time || '',
+            venue: opening ? metadata.openingLocation || '' : '', status, kind, isOpening: opening,
+            itemId: event.deadline_item_id || event.item_id || '', registrationId: null, guaranteeAction: ''};
+        if (kind === 'deposit_refund') {
+            const eventId = String(event.event_id || '');
+            item.registrationId = positiveInteger(event.registration_id || eventId.split(':')[2], null);
+            item.guaranteeAction = event.guarantee_action || (eventId.endsWith(':review_at') || event.estimated ? 'review' : 'refund');
+            item.supplierName = event.supplier_name || '';
+            item.balance = String(event.balance ?? '');
+            item.estimated = Boolean(event.estimated);
+            item.needsRecheck = Boolean(event.needs_recheck);
+        }
+        return {date, sortTime: plan?.sortTime ?? Infinity, item};
+    }
+
+    async function month(date) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || commandDateOrdinal(date) === null) throw new Error('日程日期无效');
+        const [year, monthNumber] = date.split('-').map(Number);
+        const result = await api('GET', `/api/calendar?year=${year}&month=${monthNumber}`);
+        if (!Array.isArray(result?.cells)) throw new Error('日程数据格式不正确');
+        if (result.holiday_calendar?.error) throw new Error('部分日程未能读取，请重试后查看当天安排。');
+        const days = {};
+        const prefix = date.slice(0, 7) + '-';
+        const now = Date.now();
+        for (const cell of result.cells) {
+            if (cell.empty || !/^\d{4}-\d{2}-\d{2}$/.test(cell.date_str) || !cell.date_str.startsWith(prefix)) continue;
+            days[cell.date_str] ??= [];
+            for (const event of cell.events || []) {
+                const row = calendarEntry(event, cell.date_str, now);
+                if (row.date.startsWith(prefix)) (days[row.date] ??= []).push(row);
+            }
+        }
+        for (const day of Object.keys(days)) {
+            days[day] = days[day].sort((a, b) => a.sortTime - b.sortTime).map(row => row.item);
+        }
+        return days;
+    }
+
+    return {list, detail, describe, month, today};
+})();
+// Read-only phone views share project, workflow and calendar descriptions with the workspace.
+(() => {
+    'use strict';
+
+    const escape = value => escHtml(String(value ?? ''));
+    const icon = glyph => `<span data-ui-icon="${glyph}" aria-hidden="true"></span>`;
+    const arrow = '<span class="mws-arrow" aria-hidden="true"></span>';
+    const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+    const stageStates = { done: '已完成', skipped: '已跳过', removed: '已移除', current: '当前阶段', pending: '待办' };
+
+    function action(name, key, anchor) {
+        const keyAttribute = key == null ? '' : ` data-key="${escape(key)}"`;
+        const anchorName = anchor ?? (key == null ? name : `${name}-${key}`);
+        return `type="button" data-m-action="${name}"${keyAttribute} data-anchor="${escape(anchorName)}"`;
+    }
+
+    function textButton(name, label, key, anchor) {
+        return `<button class="mws-text-button" ${action(name, key, anchor)}>${escape(label)}</button>`;
+    }
+
+    function menuRow(name, key, title, glyph, note = '', controls = '') {
+        const popup = controls ? ` aria-controls="${controls}"` : '';
+        return `<button class="mws-menu-row" ${action(name, key)}${popup}${name === 'account' ? ' aria-expanded="false"' : ''}>
+            <span class="mws-menu-icon">${icon(glyph)}</span>
+            <span class="mws-menu-copy"><strong>${escape(title)}</strong>${note ? `<small>${escape(note)}</small>` : ''}</span>
+            ${arrow}</button>`;
+    }
+
+    function sectionLine(title, count = '') {
+        return `<div class="mws-section-line"><h2>${escape(title)}</h2>${count ? `<span>${escape(count)}</span>` : ''}</div>`;
+    }
+
+    function message(title, description = '', button = '', role = 'status') {
+        return `<div class="mws-message"><div role="${role}"><strong>${escape(title)}</strong>
+            ${description ? `<p>${escape(description)}</p>` : ''}</div>${button}</div>`;
+    }
+
+    function requestError(title, error) {
+        return message(title, error.message || error, textButton('retry', '重试'), 'alert');
+    }
+
+    function shell() {
+        const entries = [['projects', '项目', '📁'], ['agenda', '日程', '📅'], ['more', '更多', '☰']];
+        return `<header class="mws-top">
+            <span class="mws-brand" data-mobile-brand><img src="/static/app-logo.svg" alt="" width="27" height="27">项目管理系统</span>
+            <button class="mws-back" ${action('back')} data-mobile-back hidden><span class="mws-back-arrow" aria-hidden="true"></span>返回</button>
+        </header>
+        <div class="mws-access" data-mobile-access hidden></div>
+        <main id="mobileWorkspaceContent" class="mws-scroll" data-mobile-scroll tabindex="-1" aria-label="手机查询"></main>
+        <nav class="mws-bottom" aria-label="手机主导航">${entries.map(([key, title, glyph]) =>
+            `<button ${action('tab', key)}${key === 'projects' ? ' aria-current="page"' : ''}>${icon(glyph)}<span>${title}</span></button>`
+        ).join('')}</nav>
+        <span class="mws-sr" data-mobile-live aria-live="polite" aria-atomic="true"></span>`;
+    }
+
+    // Calendar keys are Beijing civil days. UTC arithmetic avoids shifting them in a travelling user's browser.
+    function calendarDay(key, offset = 0) {
+        const day = new Date(`${key}T12:00:00Z`);
+        day.setUTCDate(day.getUTCDate() + offset);
+        return day;
+    }
+
+    function dayCaption(day) {
+        return `${day.getUTCMonth() + 1}月${day.getUTCDate()}日`;
+    }
+
+    function projects(list) {
+        const today = calendarDay(MobileProjectData.today());
+        const filters = [['active', '进行中'], ['all', '全部']].map(([key, label]) =>
+            `<button ${action('filter', key)} aria-pressed="${list.filter === key}">${label}</button>`
+        ).join('');
+        return `<header class="mws-page-head">
+            <div class="mws-title-line"><h1>项目查询</h1><span class="mws-stamp">${dayCaption(today)}　周${weekdays[today.getUTCDay()]}</span></div>
+            <div class="mws-search" role="search">${icon('🔍')}
+                <input type="text" data-mobile-search data-anchor="search" inputmode="search" enterkeyhint="search"
+                    aria-label="搜索项目名称、编号或采购人" placeholder="项目名称、编号或采购人"
+                    autocomplete="off" spellcheck="false" value="${escape(list.query)}">
+                <button ${action('clear')} aria-label="清空搜索"${list.query ? '' : ' hidden'}>${icon('✕')}</button>
+            </div></header>
+            <div class="mws-filters" role="group" aria-label="项目范围">${filters}</div>
+            <div data-mobile-results>${results(list)}</div>`;
+    }
+
+    function badge(label, tone) {
+        return `<span class="mws-badge mws-badge-${tone}">${escape(label)}</span>`;
+    }
+
+    function projectTone(project) {
+        if (project.status === '进行中') return 'active';
+        return project.status === '已完成' ? 'done' : 'closed';
+    }
+
+    function projectRow(raw) {
+        const project = MobileProjectData.describe(raw);
+        const active = project.status === '进行中';
+        const stage = active ? project.next : project.last;
+        const when = active ? stage?.plan : stage?.actual;
+        let timing = '';
+        if (when) {
+            timing = `<span class="mws-list-plan"><span>${active ? '下一节点' : '最近完成'}</span>
+                <strong>${escape(when)}</strong> ${escape(stage.name)} ${active && stage.overdue ? badge('已逾期', 'late') : ''}</span>`;
+        } else if (active) {
+            timing = '<span class="mws-list-plan">下一节点　暂未安排</span>';
+        }
+        const stageLabel = active ? (project.currentStage || project.status) : project.status;
+        return `<button class="mws-project" ${action('project', project.id)}>
+            <span class="mws-project-copy">
+                <span class="mws-row-meta"><span class="mws-number">${escape(project.number)}</span>${badge(stageLabel, projectTone(project))}</span>
+                <strong class="mws-project-title">${escape(project.name || '未命名项目')}</strong>
+                ${project.buyer ? `<span class="mws-buyer">${escape(project.buyer)}</span>` : ''}
+                ${timing}
+            </span>${arrow}</button>`;
+    }
+
+    function pagination(list) {
+        if (list.page <= 1 && !list.hasMore) return '';
+        const previous = list.page > 1 ? textButton('page', '上一页', list.page - 1) : '<span></span>';
+        const next = list.hasMore ? textButton('page', '下一页', list.page + 1) : '<span></span>';
+        const pages = Number.isInteger(list.total) && list.total > 0 && list.pageSize > 0
+            ? ` / ${Math.ceil(list.total / list.pageSize)}` : '';
+        return `<nav class="mws-pages" aria-label="项目列表分页">${previous}<span>第 ${escape(list.page)}${pages} 页</span>${next}</nav>`;
+    }
+
+    function results(list) {
+        const title = list.query?.trim() ? '搜索结果' : '项目列表';
+        if (list.loading) return sectionLine(title) + message('正在查找项目…');
+        if (list.error) return sectionLine(title) + requestError('项目读取失败', list.error);
+        const count = Number.isInteger(list.total) && list.total >= 0 ? `${list.total} 项` : '';
+        let content = list.items.map(projectRow).join('');
+        if (!content) {
+            const all = list.filter === 'active' ? textButton('filter', '查看全部项目', 'all', 'empty-all') : '';
+            const reset = list.query && !all ? textButton('clear', '清空搜索', null, 'empty-clear') : '';
+            content = message(list.query ? '没有找到项目' : '暂无项目',
+                list.query ? '可用项目名称、编号或采购人再查一次。' : '', all || reset);
+        }
+        return sectionLine(title, count) + content + pagination(list);
+    }
+
+    function dateStrip(date, days) {
+        const today = MobileProjectData.today();
+        const buttons = [-2, -1, 0, 1, 2].map(offset => {
+            const day = calendarDay(date, offset);
+            const key = day.toISOString().slice(0, 10);
+            const weekday = weekdays[day.getUTCDay()];
+            const hasEvents = Boolean(days[key]?.length);
+            return `<button class="mws-day" ${action('day', key)} aria-pressed="${key === date}"
+                aria-label="${key} 星期${weekday}${hasEvents ? '，有安排' : ''}" data-has-events="${hasEvents}">
+                <small>${key === today ? '今天' : '周' + weekday}</small><strong>${day.getUTCDate()}</strong><i aria-hidden="true"></i></button>`;
+        }).join('');
+        return `<div class="mws-days" role="group" aria-label="切换日程日期">${buttons}</div>`;
+    }
+
+    function agendaEvent(event, index, dateLabel) {
+        const canOpen = Number.isSafeInteger(Number(event.projectId)) && Number(event.projectId) > 0;
+        const special = event.kind === 'deposit_refund' || event.kind === 'business_deadline';
+        const location = event.venue || (event.isOpening ? '地点待定' : '');
+        const content = `<span class="mws-event-time">${escape(event.time || dateLabel)}</span>
+            <span class="mws-event-copy"><span class="mws-event-heading"><span>${escape(event.label)}</span>
+                ${event.status ? badge(event.status, 'neutral') : ''}</span>
+                <strong class="mws-project-title">${escape(event.projectName || '未命名项目')}</strong>
+                ${event.projectNumber ? `<span class="mws-number">${escape(event.projectNumber)}</span>` : ''}
+                ${location ? `<span class="mws-location">${icon('📍')}<span>${escape(location)}</span></span>` : ''}
+            </span>`;
+        const row = canOpen
+            ? `<button class="mws-event" ${action('event', index)}>${content}</button>`
+            : `<div class="mws-event">${content}</div>`;
+        const notes = [];
+        if (event.kind === 'deposit_refund') {
+            if (event.supplierName) notes.push(event.supplierName);
+            if (event.balance !== '' && event.balance != null) notes.push(`待退 ${event.balance} 元`);
+            if (event.estimated) notes.push('按阶段计划预估');
+            if (event.needsRecheck) notes.push('期限待复核');
+        }
+        const detailButton = canOpen && special
+            ? textButton('event-detail', event.kind === 'deposit_refund' ? '查看保证金明细' : '查看期限明细', index) : '';
+        return `<li>${row}${notes.length || detailButton ? `<div class="mws-event-extra">
+            ${notes.length ? `<p>${escape(notes.join(' · '))}</p>` : ''}${detailButton}</div>` : ''}</li>`;
+    }
+
+    function agenda(date, days = {}, loading, error) {
+        const day = calendarDay(date);
+        const items = days[date] || [];
+        const picker = `<label class="mws-date-picker" data-preserve-native-temporal>${icon('📅')}选日期
+            <input type="date" data-mobile-date data-anchor="date-picker" aria-label="选择日程日期" value="${escape(date)}"></label>`;
+        let content;
+        if (loading) content = message('正在读取日程…');
+        else if (error) content = requestError('日程读取失败', error);
+        else if (items.length) content = `<ol class="mws-agenda">${items.map((event, index) => agendaEvent(event, index, dayCaption(day))).join('')}</ol>`;
+        else content = message('这一天没有安排', '可选择其他日期查看项目节点。');
+        return `<header class="mws-page-head"><div class="mws-title-line"><h1>${dayCaption(day)}</h1>${picker}</div></header>
+            ${dateStrip(date, days)}${sectionLine(`${day.getUTCFullYear()}年 · 星期${weekdays[day.getUTCDay()]}`,
+                loading || error ? '' : `${items.length} 项安排`)}${content}`;
+    }
+
+    function field(label, html) {
+        return `<div><dt>${label}</dt><dd>${html}</dd></div>`;
+    }
+
+    function openingDetails(opening, projectStatus) {
+        if (!opening) return '';
+        const skipped = opening.skipped || opening.state === 'skipped';
+        const removed = opening.state === 'removed';
+        const originalPlan = skipped || (!opening.historical && (removed || projectStatus !== '进行中'));
+        let title = opening.historical ? '历史开标' : '开标安排';
+        if (skipped) title = '已跳过的开标安排';
+        else if (removed) title = opening.historical ? '历史开标（已完成，节点已移除）' : '已移除的开标安排';
+        else if (originalPlan) title = '原开标安排';
+        return `<section class="mws-opening"><h3>${title}${opening.name && opening.name !== '开标' ? ' · ' + escape(opening.name) : ''}</h3>
+            <dl class="mws-fields">
+                ${opening.plan ? field(originalPlan ? '原计划时间' : '计划时间', `<strong class="mws-when">${escape(opening.plan)}</strong>`) : ''}
+                ${opening.actual ? field('实际时间', `<strong class="mws-when">${escape(opening.actual)}</strong>`) : ''}
+                ${!opening.plan && !opening.actual ? field('开标时间', '时间待定') : ''}
+            </dl>
+            <div class="mws-address-head"><span>${originalPlan ? '原登记地点' : '开标地点'}</span>
+                ${opening.venue && !originalPlan ? textButton('copy', '复制地址', opening.venue, 'copy-venue') : ''}</div>
+            <p class="mws-location">${icon('📍')}<span data-mobile-venue>${escape(opening.venue || (originalPlan ? '未登记' : '地点待定'))}</span></p>
+        </section>`;
+    }
+
+    function overview(project) {
+        const active = project.status === '进行中';
+        let timing = '';
+        if (active) {
+            const next = project.next;
+            let value = '暂未安排';
+            if (next) {
+                // The opening section below labels plan and actual separately when it is also the next step.
+                const separateTime = next.plan && next.key !== project.opening?.key;
+                value = escape(next.name) + (separateTime ? ` <strong class="mws-when">${escape(next.plan)}</strong>` : '')
+                    + (next.overdue ? ' ' + badge('已逾期', 'late') : '');
+            }
+            timing = field('下一节点', value);
+        } else if (project.last?.actual) {
+            timing = field('最近完成', `${escape(project.last.name)} <strong class="mws-when">${escape(project.last.actual)}</strong>`);
+        }
+        return `<section class="mws-panel mws-node-panel"><h2>节点信息</h2>
+            <dl class="mws-fields">${field('当前阶段', escape(project.currentStage || project.status))}${timing}</dl>
+            ${openingDetails(project.opening,project.status)}</section>
+            <section class="mws-panel"><h2>采购信息</h2><dl class="mws-fields">
+            ${field('采购人', escape(project.buyer || '未填写'))}${field('采购方式', escape(project.method || '未填写'))}
+            </dl></section>`;
+    }
+
+    function progress(project) {
+        if (!project.steps.length) return message('暂无流程节点');
+        const steps = project.steps.map(step => {
+            const state = Object.hasOwn(stageStates, step.state) ? step.state : 'pending';
+            let stateLabel = stageStates[state];
+            if (state === 'removed' && (step.completed || step.skipped)) {
+                stateLabel = (step.skipped ? '已跳过' : '已完成') + ' · ' + stateLabel;
+            }
+            const location = step.venue || (step.isOpening ? '地点待定' : '');
+            return `<li data-step-state="${state}"><span class="mws-dot" aria-hidden="true"></span><div>
+                <strong>${escape(step.name)}</strong>
+                <p>${stateLabel}${step.overdue ? ' · 已逾期' : ''}</p>
+                ${step.plan ? `<p>计划时间　${escape(step.plan)}</p>` : ''}
+                ${step.actual ? `<p>实际时间　${escape(step.actual)}</p>` : ''}
+                ${location ? `<p class="mws-location">${icon('📍')}<span>${escape(location)}</span></p>` : ''}
+                </div></li>`;
+        }).join('');
+        return `<section class="mws-panel"><h2>流程进度</h2><ol class="mws-timeline">${steps}</ol></section>`;
+    }
+
+    function files(records) {
+        if (!records.length) return message('暂无附件');
+        return records.map(file => menuRow('file', file.id, file.filename, '📎',
+            String(file.extension || '').toUpperCase())).join('');
+    }
+
+    function detail(raw, section = 'summary', stageKey) {
+        const project = MobileProjectData.describe(raw, stageKey);
+        const sections = [['summary', '概览'], ['progress', '进度'], ['files', '附件']];
+        const current = sections.some(([key]) => key === section) ? section : 'summary';
+        const tabs = sections.map(([key, title]) =>
+            `<button ${action('section', key)} aria-pressed="${key === current}">${title}${key === 'files' ? ` <small>${project.files.length}</small>` : ''}</button>`
+        ).join('');
+        const body = current === 'progress' ? progress(project) : current === 'files' ? files(project.files) : overview(project);
+        return `<header class="mws-page-head mws-detail-head">
+            <div class="mws-row-meta"><span class="mws-number">${escape(project.number)}</span>${badge(project.status, projectTone(project))}</div>
+            <h1>${escape(project.name || '未命名项目')}</h1></header>
+            <div class="mws-detail-nav" role="group" aria-label="项目详情栏目">${tabs}</div>
+            ${body}<div class="mws-detail-link">${menuRow('legacy', 'project', '打开完整工作区', '💻')}</div>`;
+    }
+
+    function more() {
+        return `<header class="mws-page-head"><h1>更多</h1></header>
+            ${sectionLine('完整工作区')}
+            ${menuRow('legacy', 'dashboard', '总览看板', '📊')}
+            ${menuRow('legacy', 'procure', '采购方式看板', '🧭')}
+            ${sectionLine('设置与账户')}
+            ${menuRow('legacy', 'appearance', '显示设置', '🎨')}
+            ${menuRow('legacy', 'settings', '系统设置', '⚙')}
+            ${menuRow('notifications', null, '通知', '🔔', '', 'notificationDrawer')}
+            ${menuRow('account', null, '账户', '👤', '', 'userMenu')}`;
+    }
+
+    globalThis.MobileProjectViews = { shell, projects, results, agenda, detail, more };
+})();
+// ── 手机端项目查询与逐级返回
+globalThis.MobileWorkspace = (() => {
+    'use strict';
+    const tabs = ['projects', 'agenda', 'more'];
+    const rowsSelector = '[data-m-action="project"],[data-m-action="event"],[data-m-action="file"]';
+    const data = () => globalThis.MobileProjectData;
+    const views = () => globalThis.MobileProjectViews;
+    const routes = new Map();
+    const roots = new Map();
+    const session = Math.random().toString(36).slice(2);
+    const list = {query:'', filter:'active', page:1, items:[], total:null, pageSize:100, hasMore:false, loading:false, error:''};
+    let media, host, pane, returnButton, current;
+    let routeNumber = 0, generation = 0, listRequest = 0, monthRequest = 0;
+    let lastListKey = '', days = {}, loadedMonth = '', date = '', detail = null;
+    let sidebarDeferred = false, sidebarLoading = null;
+    let searchTimer, composing = false, pendingTab = '', closingPreview = false, leavingPreview = false, queuedBack = false;
+
+    function route(kind, parent, props = {}) {
+        const entry = {id:++routeNumber, kind, parent, depth:parent ? parent.depth + 1 : 0,
+            tab:parent ? parent.tab : kind, top:0, anchor:'', rowIndex:-1, ...props};
+        routes.set(entry.id, entry);
+        return entry;
+    }
+    function rootFor(tab) {
+        if (!roots.has(tab)) roots.set(tab, route(tab,null));
+        return roots.get(tab);
+    }
+    function remember(entry, node) {
+        if (!entry || host.hidden) return;
+        entry.top = pane.scrollTop;
+        const anchor = node?.closest?.('[data-anchor]');
+        if (!anchor || !pane.contains(anchor)) return;
+        entry.anchor = anchor.dataset.anchor;
+        const rows = Array.from(pane.querySelectorAll(rowsSelector));
+        entry.rowIndex = rows.indexOf(anchor);
+        entry.offset = anchor.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    }
+    function restore(entry, focus) {
+        pane.scrollTop = entry.top;
+        if (!entry.anchor) return;
+        let target = Array.from(pane.querySelectorAll('[data-anchor]')).find(node => node.dataset.anchor === entry.anchor);
+        if (!target && entry.rowIndex >= 0) {
+            const rows = pane.querySelectorAll(rowsSelector);
+            target = rows[Math.min(entry.rowIndex, rows.length - 1)];
+        }
+        if (target && entry.rowIndex >= 0 && Number.isFinite(entry.offset)) {
+            pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top - entry.offset;
+        }
+        if (focus) (target || pane.querySelector('[data-m-action="section"][aria-pressed="true"]') || pane).focus({preventScroll:true});
+    }
+    function writeHistory(entry, replace) {
+        const state = {...history.state, mobileQuery:{session, id:entry.id}};
+        history[replace ? 'replaceState' : 'pushState'](state, '');
+    }
+    function chrome(browsing) {
+        host.hidden = !browsing;
+        sizeForKeyboard();
+        syncAccessBanner();
+        document.body.classList.toggle('mobile-browsing', browsing);
+        const full = !!media.matches && !browsing;
+        document.body.classList.toggle('mobile-full-workspace', full);
+        if (returnButton) returnButton.hidden = !full;
+        document.querySelector('.skip-link')?.setAttribute('href', browsing ? '#mobileWorkspaceContent' : '#main');
+    }
+    function syncAccessBanner() {
+        const slot = host?.querySelector('[data-mobile-access]');
+        if (!slot) return;
+        const banner = document.getElementById('appAccessBanner');
+        slot.hidden = !banner || host.hidden;
+        if (!banner) return;
+        if (!host.hidden && !slot.contains(banner)) slot.append(banner);
+        else if (host.hidden && slot.contains(banner)) document.getElementById('main').prepend(banner);
+    }
+    function sizeForKeyboard() {
+        const viewport = window.visualViewport;
+        if (!host.hidden && viewport && viewport.scale === 1 && viewport.height > 0) {
+            host.style.setProperty('--mobile-workspace-height', viewport.height + 'px');
+        } else {
+            host.style.removeProperty('--mobile-workspace-height');
+        }
+    }
+    function ensureSidebar() {
+        if (!sidebarDeferred || typeof loadAllProjects !== 'function') return Promise.resolve();
+        if (!sidebarLoading) {
+            sidebarLoading = loadAllProjects().then(() => { sidebarDeferred = false; }).catch(() => {
+                if (host.hidden && typeof toast === 'function') toast('工作区侧栏暂时未能加载，请重新进入工作区。','warning');
+            }).finally(() => { sidebarLoading = null; });
+        }
+        return sidebarLoading;
+    }
+    function navigation(entry) {
+        const back = host.querySelector('[data-mobile-back]');
+        back.hidden = !entry.parent;
+        const brand = host.querySelector('[data-mobile-brand]');
+        if (brand) brand.hidden = !!entry.parent;
+        for (const button of host.querySelectorAll('[data-m-action="tab"]')) {
+            if (button.dataset.key === entry.tab) button.setAttribute('aria-current','page');
+            else button.removeAttribute('aria-current');
+        }
+    }
+    function announce(text) { host.querySelector('[data-mobile-live]').textContent = text; }
+    function setPage(html) { pane.innerHTML = html; }
+    function message(text, retry = false) {
+        const box = document.createElement('div');
+        box.className = 'mobile-load-message';
+        box.setAttribute('role', retry ? 'alert' : 'status');
+        const label = document.createElement('p');
+        label.textContent = text; box.append(label);
+        if (retry) {
+            const button = document.createElement('button');
+            button.type = 'button'; button.className = 'btn btn-secondary';
+            button.dataset.mAction = 'retry'; button.textContent = '重试'; box.append(button);
+        }
+        pane.replaceChildren(box);
+    }
+    function listKey() { return JSON.stringify([list.query.trim(),list.filter,list.page]); }
+    function paintResults() {
+        const results = pane.querySelector('[data-mobile-results]');
+        if (results) results.innerHTML = views().results(list);
+        const clear = pane.querySelector('[data-m-action="clear"]');
+        if (clear) clear.hidden = !list.query;
+    }
+    async function loadList(entry, focus = false, force = false) {
+        const key = listKey();
+        if (!force && key === lastListKey && !list.error) {
+            paintResults(); restore(entry,focus); return;
+        }
+        const request = ++listRequest;
+        lastListKey = '';
+        Object.assign(list,{items:[],total:null,hasMore:false,loading:true,error:''});
+        paintResults();
+        try {
+            const page = await data().list({query:list.query,filter:list.filter,page:list.page});
+            if (request !== listRequest || current !== entry || key !== listKey() || host.hidden) return;
+            if (Number.isInteger(page.total) && page.page > 1 && !page.items.length) {
+                const last = Math.max(1,Math.ceil(page.total / (page.pageSize || list.pageSize)));
+                if (last < list.page) { list.page = last; return loadList(entry,focus,true); }
+            }
+            Object.assign(list,page,{loading:false}); lastListKey = listKey();
+            paintResults(); restore(entry,focus);
+            if (list.total !== null) announce('找到 ' + list.total + ' 个项目');
+        } catch (error) {
+            if (request !== listRequest || current !== entry || host.hidden) return;
+            Object.assign(list,{loading:false,error:error.message || '项目列表加载失败'});
+            paintResults(); announce(list.error);
+        }
+    }
+    function search(input, immediate) {
+        if (current?.kind !== 'projects') return;
+        clearTimeout(searchTimer);
+        ++listRequest;
+        if (list.query !== input.value) list.page = 1;
+        list.query = input.value;
+        current.top = 0; current.anchor = ''; current.rowIndex = -1; pane.scrollTop = 0;
+        const entry = current;
+        Object.assign(list,{items:[],total:null,hasMore:false,loading:true,error:''}); lastListKey = '';
+        paintResults();
+        const run = () => { if (current === entry && !host.hidden) void loadList(entry); };
+        if (immediate) run(); else searchTimer = setTimeout(run,180);
+    }
+    async function loadAgenda(entry, focus, force = false) {
+        const selected = date, month = selected.slice(0,7);
+        const request = ++monthRequest;
+        const cached = loadedMonth === month;
+        setPage(views().agenda(selected,cached ? days : {},!cached,''));
+        restore(entry,focus);
+        if (cached && !force) return;
+        try {
+            const result = await data().month(selected);
+            if (request !== monthRequest || current !== entry || date !== selected || host.hidden) return;
+            days = result; loadedMonth = month;
+            const picker = pane.querySelector('[data-mobile-date]');
+            const hadDateFocus = picker && document.activeElement === picker;
+            setPage(views().agenda(selected,days,false,'')); restore(entry,focus);
+            if (hadDateFocus) pane.querySelector('[data-mobile-date]')?.focus({preventScroll:true});
+        } catch (error) {
+            if (request !== monthRequest || current !== entry || host.hidden) return;
+            setPage(views().agenda(selected,cached ? days : {},false,error.message || '日程加载失败'));
+        }
+    }
+    async function loadDetail(entry, focus, force = false) {
+        const stamp = generation;
+        if (!detail || Number(detail.id) !== entry.pid || force) {
+            detail = null; message('正在读取项目详情…');
+            try {
+                const result = await data().detail(entry.pid);
+                if (stamp !== generation || host.hidden) return false;
+                if (!result || Number(result.id) !== entry.pid) throw Error('项目资料已变动，请重试。');
+                detail = result;
+            } catch (error) {
+                if (stamp === generation && !host.hidden) message(error.message || '项目详情加载失败',true);
+                return false;
+            }
+        }
+        setPage(views().detail(detail,entry.section,entry.stageKey));
+        restore(entry,focus); return true;
+    }
+    async function openFile(entry, aid, button, replay = false) {
+        if (!detail || Number(detail.id) !== entry.pid || !Number.isSafeInteger(aid) || aid < 1) return;
+        const file = data().describe(detail,entry.stageKey).files.find(att => Number(att.id) === aid);
+        if (!file) { announce('该附件已变动，请重新打开项目。'); return; }
+        remember(entry,button);
+        const stamp = generation;
+        const opening = viewAttachment(aid,file);
+        // The existing viewer opens its overlay synchronously, then loads the document.
+        if (!document.getElementById('docPreviewOverlay')?.classList.contains('open')) await opening;
+        if (stamp !== generation || !document.getElementById('docPreviewOverlay')?.classList.contains('open')) return;
+        if (!replay) {
+            current = route('file',entry,{aid}); writeHistory(current,false);
+        }
+        await opening;
+    }
+    function closeForNavigation() {
+        if (!document.getElementById('docPreviewOverlay')?.classList.contains('open')) return;
+        closingPreview = true;
+        try { closeDocPreview(); } finally { closingPreview = false; }
+    }
+    function previewClosed() {
+        if (!closingPreview && !leavingPreview && current?.kind === 'file') {
+            leavingPreview = true;
+            history.back();
+        }
+    }
+    function draftOpen() {
+        return document.getElementById('view-settings')?.classList.contains('active')
+            && typeof hasUnsavedSettingsChanges === 'function' && hasUnsavedSettingsChanges();
+    }
+    function guardLegacy() {
+        if (current?.kind !== 'legacy') return false;
+        const dialog = typeof topManagedDialog === 'function' ? topManagedDialog() : null;
+        if (dialog?.close) { dialog.close(); return true; }
+        if (draftOpen()) {
+            if (typeof toast === 'function') toast('请先保存当前设置，再返回手机查询。','warning');
+            return true;
+        }
+        if (typeof captureProjectInfoDraft === 'function') captureProjectInfoDraft();
+        return false;
+    }
+    function openLegacy(entry) {
+        if (entry.view === 'project') {
+            return selectProject(entry.pid,{preserveViewOnFailure:true});
+        }
+        if (entry.view === 'notification') {
+            if (typeof notificationCenterState !== 'undefined' && notificationCenterState.items.some(item => item.id === entry.nid)) {
+                return openNotificationTarget(entry.nid);
+            }
+            return selectProject(entry.pid,{preserveViewOnFailure:true});
+        }
+        if (entry.view === 'event-detail') {
+            const item = entry.event;
+            if (item.kind === 'business_deadline') return showBusinessDeadlines(item.projectId,item.stageKey,item.itemId);
+            if (item.kind === 'deposit_refund') return openCalendarGuarantee(item.projectId,item.registrationId,item.guaranteeAction);
+            return openCalendarStage(item.projectId,item.stageKey);
+        }
+        if (entry.view === 'appearance') {
+            if (typeof setSettingsCategory === 'function' && !draftOpen()) setSettingsCategory('general');
+            switchView('settings');
+        } else {
+            switchView(entry.view);
+        }
+    }
+    function render(entry, {focus = false, force = false, alreadyOpen = false} = {}) {
+        current = entry; generation++; ++listRequest; ++monthRequest;
+        clearTimeout(searchTimer); composing = false;
+        const stamp = generation;
+        if (entry.kind === 'legacy') {
+            chrome(false); lastListKey = ''; loadedMonth = ''; detail = null;
+            void ensureSidebar().then(() => {
+                if (generation === stamp && !alreadyOpen) return openLegacy(entry);
+            }).catch(error => {
+                if (current === entry && typeof toast === 'function') toast(error.message || '工作区加载失败，请重试','error');
+            });
+            return;
+        }
+        chrome(true); navigation(entry);
+        if (entry.kind === 'projects') {
+            setPage(views().projects({...list,items:[],loading:true}));
+            const searchBox = pane.querySelector('[data-mobile-search]');
+            if (searchBox) searchBox.value = list.query;
+            void loadList(entry,focus,force);
+        } else if (entry.kind === 'agenda') {
+            void loadAgenda(entry,focus,force);
+        } else if (entry.kind === 'more') {
+            setPage(views().more()); restore(entry,focus);
+        } else if (entry.kind === 'detail') {
+            void loadDetail(entry,focus,force);
+        } else if (entry.kind === 'file') {
+            void loadDetail(entry.parent,true,force).then(async ok => {
+                if (!ok || generation !== stamp) return;
+                if (!document.getElementById('docPreviewOverlay')?.classList.contains('open')) {
+                    await openFile(entry.parent,entry.aid,document.activeElement,true);
+                    if (current === entry && !document.getElementById('docPreviewOverlay')?.classList.contains('open')) back();
+                }
+            });
+        }
+    }
+    function push(kind, props, button, alreadyOpen = false) {
+        remember(current,button);
+        const next = route(kind,current,props);
+        writeHistory(next,false);
+        render(next,{alreadyOpen,force:kind === 'detail'});
+        if (kind === 'detail') host.querySelector('[data-mobile-back]')?.focus({preventScroll:true});
+    }
+    function back() {
+        if (!current?.parent || guardLegacy()) return;
+        if (leavingPreview) { queuedBack = true; return; }
+        history.back();
+    }
+    function switchTab(tab) {
+        if (!tabs.includes(tab)) return;
+        if (current.parent) {
+            if (guardLegacy()) return;
+            pendingTab = tab;
+            history.go(-current.depth);
+            return;
+        }
+        remember(current, document.activeElement);
+        const target = rootFor(tab);
+        writeHistory(target,true); render(target,{force:true});
+    }
+    function pop(event) {
+        const marker = event.state?.mobileQuery;
+        const target = marker?.session === session ? routes.get(marker.id) : null;
+        if (!target || target === current) return;
+        if (media.matches && guardLegacy()) {
+            pendingTab = '';
+            const distance = current.depth - target.depth;
+            if (distance) history.go(distance);
+            else writeHistory(current,true);
+            return;
+        }
+        const previous = current;
+        leavingPreview = false;
+        if (previous?.kind !== 'file') remember(previous,document.activeElement);
+        if (previous?.kind === 'file') closeForNavigation();
+        if (pendingTab && !target.parent) {
+            const root = rootFor(pendingTab);
+            pendingTab = ''; writeHistory(root,true); render(root,{focus:true,force:true}); return;
+        }
+        if (media.matches) {
+            // Invalidate outstanding project work from the full workspace before re-entering browse mode.
+            if (previous?.kind === 'legacy' && typeof projectNavigationVersion !== 'undefined') projectNavigationVersion++;
+            render(target,{focus:true,force:true});
+            if (queuedBack) { queuedBack = false; back(); }
+        } else {
+            current = target; desktop();
+        }
+    }
+    function desktop() {
+        const old = current;
+        remember(old,document.activeElement);
+        generation++; ++listRequest; ++monthRequest; clearTimeout(searchTimer);
+        chrome(false);
+        void ensureSidebar();
+        if (!old || old.kind === 'legacy') return;
+        const project = old.kind === 'file' ? old.parent : old;
+        if (project.kind === 'detail') {
+            const desktopTab = {summary:'board',progress:'timeline',files:'attachments'}[project.section] || 'board';
+            if (detail && Number(detail.id) === project.pid && typeof renderProjectDetail === 'function') {
+                renderProjectDetail(detail);
+                switchProjectTab(desktopTab);
+            } else if (typeof selectProject === 'function') {
+                const stamp = generation;
+                Promise.resolve(selectProject(project.pid)).then(ok => {
+                    if (ok && generation === stamp && !media.matches) switchProjectTab(desktopTab);
+                }).catch(() => {});
+            }
+        } else if (old.kind === 'agenda' && typeof calendarYear !== 'undefined') {
+            calendarYear = Number(date.slice(0,4)); calendarMonth = Number(date.slice(5,7)); calendarSelectedDate = date;
+            switchView('calendar');
+        } else if (typeof loadPreferredHome === 'function') {
+            void loadPreferredHome();
+        }
+    }
+    function enterNarrow(resizing) {
+        let entry = current || rootFor('projects');
+        if (resizing) {
+            const view = document.querySelector('#main .view.active')?.id?.replace(/^view-/,'');
+            const projectDraft = view === 'project' && typeof projectInfoDrafts !== 'undefined'
+                && typeof currentProject !== 'undefined' && projectInfoDrafts.has(Number(currentProject?.id))
+                && typeof activeProjectTabName === 'function' && activeProjectTabName() === 'info';
+            const editing = projectDraft || draftOpen() || document.activeElement?.closest?.('#main form, #main .view.active input, #main .view.active textarea, #main [contenteditable="true"]') ||
+                (typeof topManagedDialog === 'function' && topManagedDialog() && entry.kind !== 'file');
+            if (editing || entry.kind === 'legacy') {
+                if (entry.kind !== 'legacy') {
+                    writeHistory(entry,true);
+                    const native = route('legacy',entry,{view:view || 'dashboard',pid:typeof currentProject !== 'undefined' ? currentProject?.id : null});
+                    writeHistory(native,false); entry = native;
+                }
+                render(entry,{alreadyOpen:true}); return;
+            }
+            if (view === 'calendar') {
+                entry = rootFor('agenda');
+                if (typeof calendarSelectedDate !== 'undefined' && calendarSelectedDate && calendarSelectedDate !== date) {
+                    date = calendarSelectedDate; entry.top = 0; entry.anchor = ''; entry.rowIndex = -1;
+                }
+                if (current?.depth) { pendingTab = 'agenda'; history.go(-current.depth); return; }
+            } else if (view === 'project' && typeof currentProject !== 'undefined' && currentProject?.id) {
+                const oldDetail = entry.kind === 'file' ? entry.parent : entry;
+                const desktopTab = typeof activeProjectTabName === 'function' ? activeProjectTabName() : '';
+                const section = {board:'summary',timeline:'progress',attachments:'files'}[desktopTab];
+                if (oldDetail.kind !== 'detail' || oldDetail.pid !== Number(currentProject.id)) {
+                    const parent = oldDetail.kind === 'detail' ? oldDetail.parent : rootFor('projects');
+                    if (!oldDetail.parent) writeHistory(parent,true);
+                    entry = route('detail',parent,{pid:Number(currentProject.id),section:section || 'summary',stageKey:''});
+                    writeHistory(entry,!!oldDetail.parent);
+                } else if (entry.kind === 'detail' && section) entry.section = section;
+            }
+        }
+        writeHistory(entry,true); render(entry,{force:resizing && entry.kind !== 'file'});
+    }
+    function dateChange(value, focus) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value + 'T00:00:00Z'))) return false;
+        date = value;
+        current.top = 0; current.rowIndex = -1; current.anchor = focus ? 'day-' + value : '';
+        void loadAgenda(current,focus); return true;
+    }
+    async function copyAddress(button) {
+        const venue = detail && data().describe(detail,current.stageKey).opening?.venue;
+        if (!venue) return;
+        try {
+            if (!navigator.clipboard?.writeText) throw Error('manual');
+            await navigator.clipboard.writeText(venue);
+            if (button.isConnected) { button.textContent = '地址已复制'; announce('地址已复制'); }
+        } catch {
+            if (!button.isConnected) return;
+            const address = pane.querySelector('[data-mobile-venue]');
+            if (address && window.getSelection) {
+                const range = document.createRange(); range.selectNodeContents(address);
+                const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+            }
+            button.textContent = '长按地址复制'; announce('可长按完整地址并复制');
+        }
+    }
+    function click(event) {
+        const button = event.target.closest?.('button[data-m-action]');
+        if (!button || !host.contains(button) || button.disabled) return;
+        const key = button.dataset.key;
+        switch (button.dataset.mAction) {
+            case 'back': back(); break;
+            case 'tab': switchTab(key); break;
+            case 'page':
+            case 'filter': {
+                if (button.dataset.mAction === 'filter') { list.filter = key === 'all' ? 'all' : 'active'; list.page = 1; }
+                else { const page = Number(key); if (!Number.isSafeInteger(page) || page < 1) return; list.page = page; }
+                current.top = 0; current.anchor = ''; current.rowIndex = -1;
+                render(current);
+                if (button.dataset.mAction === 'filter') pane.querySelector('[data-m-action="filter"][data-key="' + list.filter + '"]')?.focus({preventScroll:true});
+                break;
+            }
+            case 'clear': {
+                const input = pane.querySelector('[data-mobile-search]');
+                if (input) { input.value = ''; search(input,true); input.focus({preventScroll:true}); } break;
+            }
+            case 'project': {
+                const pid = Number(key);
+                if (Number.isSafeInteger(pid) && pid > 0) push('detail',{pid,section:'summary',stageKey:''},button);
+                break;
+            }
+            case 'day': dateChange(key,true); break;
+            case 'event':
+            case 'event-detail': {
+                const item = days[date]?.[Number(key)];
+                if (!item || !(item.projectId > 0)) return;
+                if (button.dataset.mAction === 'event-detail') push('legacy',{view:'event-detail',event:item},button);
+                else push('detail',{pid:Number(item.projectId),section:'summary',stageKey:item.stageKey || ''},button);
+                break;
+            }
+            case 'section':
+                if (current.kind !== 'detail' || !['summary','progress','files'].includes(key)) return;
+                current.section = key; current.top = 0; current.anchor = 'section-' + key; current.rowIndex = -1;
+                void loadDetail(current,true); break;
+            case 'file': void openFile(current,Number(key),button).catch(error => announce(error.message || '附件打开失败')); break;
+            case 'copy': void copyAddress(button); break;
+            case 'retry': render(current,{force:true}); break;
+            case 'legacy':
+                if (['dashboard','procure','settings','appearance','project'].includes(key)) push('legacy',{view:key,pid:current.pid},button);
+                break;
+            case 'notifications': if (typeof openNotificationDrawer === 'function') openNotificationDrawer(button); break;
+            case 'account': if (typeof toggleUserMenu === 'function') toggleUserMenu(event); break;
+        }
+    }
+    function prefersMobile() {
+        return !!(data() && views() && document.getElementById('mobileWorkspace') && window.matchMedia?.('(max-width: 768px)').matches);
+    }
+    function start({deferSidebar = false} = {}) {
+        if (media) return media.matches;
+        host = document.getElementById('mobileWorkspace');
+        if (!host || !window.matchMedia || !data() || !views()) return false;
+        media = window.matchMedia('(max-width: 768px)');
+        sidebarDeferred = deferSidebar && media.matches;
+        host.innerHTML = views().shell(); pane = host.querySelector('[data-mobile-scroll]');
+        returnButton = document.getElementById('mobileWorkspaceReturn');
+        returnButton?.addEventListener('click',back);
+        date = data().today();
+        host.addEventListener('click',click);
+        host.addEventListener('compositionstart', e => { if (e.target.matches('[data-mobile-search]')) composing = true; });
+        host.addEventListener('compositionend', e => {
+            if (e.target.matches('[data-mobile-search]')) { composing = false; search(e.target,false); }
+        });
+        host.addEventListener('input', e => {
+            if (!composing && !e.isComposing && e.target.matches('[data-mobile-search]')) search(e.target,false);
+        });
+        host.addEventListener('keydown', e => {
+            if (!composing && !e.isComposing && e.key === 'Enter' && e.target.matches('[data-mobile-search]')) {
+                e.preventDefault(); search(e.target,true); e.target.blur();
+            }
+        });
+        host.addEventListener('change', e => {
+            if (e.target.matches('[data-mobile-date]') && !dateChange(e.target.value,false)) e.target.value = date;
+        });
+        media.addEventListener('change',() => media.matches ? enterNarrow(true) : desktop());
+        window.visualViewport?.addEventListener('resize',sizeForKeyboard);
+        window.addEventListener('popstate',pop);
+        if (media.matches) enterNarrow(false);
+        return media.matches;
+    }
+    function revealNotification(pid,nid) {
+        if (media?.matches && current && !host.hidden) push('legacy',{view:'notification',pid,nid},document.activeElement,true);
+    }
+    function endSession() {
+        if (!media) return;
+        generation++; listRequest++; monthRequest++; clearTimeout(searchTimer);
+        routes.clear(); roots.clear(); current = null; detail = null; days = {};
+        Object.assign(list,{query:'',filter:'active',page:1,items:[],total:null,hasMore:false,error:''});
+        host.replaceChildren();
+        window.addEventListener('pageshow',event => { if (event.persisted) window.location.reload(); },{once:true});
+    }
+    return {start,prefersMobile,previewClosed,revealNotification,endSession,syncAccessBanner};
+})();
+// ── 工程招标标段登记与评审表 ──
+function engineeringScopes(project, configuredOnly = false) {
+    const configured = new Set((project.engineering_lots || []).map(item=>Number(item.lot_id)||0));
+    const lots = (project.lots || []).map(lot => ({
+        key: Number(lot.id),
+        name: [lot.lot_number, lot.lot_name].filter(Boolean).join(' · ') || `标段 ${lot.id}`,
+    }));
+    if (!lots.length) lots.push({key: 0, name: '整体项目'});
+    else if (configured.has(0)) lots.push({key: 0, name: '原整体项目'});
+    return configuredOnly ? lots.filter(scope=>configured.has(scope.key)) : lots;
+}
+
+function engineeringLotEntry(key, page = 'settings', configuredOnly = false) {
+    return `<button type="button" class="btn btn-sm btn-secondary" data-engineering-open="${Number(key)||0}" onclick="showEngineeringLot(${Number(key)||0}, '${page}', ${configuredOnly})">工程招标</button>`;
+}
+
+function engineeringStageEntry(project) {
+    const scopes = engineeringScopes(project,true);
+    if (!scopes.length) return '';
+    const scope = scopes[0], label = scopes.length === 1 ? scope.name : `${scopes.length} 个标段已登记`;
+    return `<div class="engineering-stage-entry"><span>${escHtml(label)}</span>${engineeringLotEntry(scope.key, 'bidders', true)}</div>`;
+}
+
+const engEligibility = {valid:'有效投标', invalid:'无效投标', pending:'有效性待核'};
+function engText(value) { return escHtml(String(value ?? '')); }
+
+function engField(key, label, value, options = {}) {
+    const {row, unit, limit, wide, numeric, area} = options;
+    const bidder = row !== undefined;
+    const id = `eng-${bidder ? Number(row)+'-' : ''}${key}`;
+    const attrs = `id="${id}" data-eng-${bidder ? 'bid' : 'setting'}="${key}"${limit ? ` maxlength="${limit}"` : ''}${numeric ? ` inputmode="${numeric}"` : ''}`;
+    const labelContent = key === 'quote' && bidder ? `<span data-eng-quote-label>${label}</span>` : label;
+    const control = area
+        ? `<textarea ${attrs} rows="2">${engText(value)}</textarea>`
+        : `<input type="text" ${attrs} value="${engText(value)}" autocomplete="off">`;
+    return `<div class="eng-field${wide?' eng-wide':''}"><label for="${id}">${labelContent}</label>${unit ? `<div class="eng-unit">${control}<span aria-hidden="true"${key==='quote'?' data-eng-quote-unit':''}>${unit}</span></div>` : control}</div>`;
+}
+
+function engineeringSettingsHtml(state) {
+    const s = state.settings;
+    const pricingOptions = [['amount','金额（元）'],['reduction','下浮率（%）'],['rate','费率（%）']].map(([value,label]) =>
+        `<option value="${value}"${s.pricing===value?' selected':''}>${label}</option>`).join('');
+    const hasQuotes = state.bidders.some(b => b.quote != null && b.quote !== '');
+    return `<fieldset class="eng-fields" data-eng-settings><legend class="sr-only">标段要求</legend>
+        <div class="eng-section-heading"><h4>招标要求</h4></div>
+        <div class="eng-grid">
+            ${engField('location','建设地点',s.location,{limit:500})}
+            ${engField('days','计划工期（天）',s.days,{unit:'天',numeric:'numeric',limit:5})}
+            ${engField('scope','招标范围',s.scope,{limit:4000,wide:true,area:true})}
+            ${engField('quality','质量要求',s.quality,{limit:1000})}
+            ${engField('document_ref','招标文件依据',s.document_ref,{limit:1000})}
+        </div>
+        <div class="eng-section-heading eng-subsection"><h4>报价与推荐方式</h4></div>
+        <div class="eng-grid">
+            ${engField('ceiling','最高投标限价（元）',s.ceiling,{unit:'元',numeric:'decimal'})}
+            <div class="eng-field"><label for="eng-pricing">计价方式</label><select id="eng-pricing" data-eng-setting="pricing" ${hasQuotes?'disabled aria-describedby="engPricingHint"':''}>${pricingOptions}</select>
+                ${hasQuotes?'<small id="engPricingHint">更改单位前，须先按原单位清空投标报价并保存。</small>':''}</div>
+        </div>
+        <label class="eng-check" for="eng-ranked"><input type="checkbox" id="eng-ranked" data-eng-setting="ranked" ${s.ranked?'checked':''}><span>公示候选人排名</span></label>
+        <p class="eng-hint">勾选后需逐一填写推荐名次。取消勾选后，保存时将按不排序公示。</p>
+    </fieldset>`;
+}
+
+function engineeringBidderHtml(b, state, open) {
+    const id = Number(b.registration_id), terms = tenderPriceTerms(state.settings.pricing);
+    const eligibility = engEligibility[b.eligibility] || engEligibility.pending;
+    const row = {row:id}, hasRank = state.settings.ranked && b.candidate;
+    return `<details class="eng-bidder" data-eng-row="${id}"${open?' open':''}>
+        <summary><span class="eng-bid-name">${engText(b.name)}</span><span class="eng-eligibility" data-validity="${engText(b.eligibility)}">${eligibility}</span>
+            <span class="eng-bid-summary" data-eng-bid-summary></span></summary>
+        <fieldset class="eng-fields eng-response"><legend class="sr-only">${engText(b.name)}投标响应</legend>
+            <div class="eng-grid">
+                ${engField('quote',`${terms.label}（${terms.unit}）`,b.quote,{...row,unit:terms.unit,numeric:'decimal'})}
+                ${engField('offered_days','承诺工期（天）',b.offered_days,{...row,unit:'天',numeric:'numeric',limit:5})}
+                ${engField('manager','项目负责人',b.manager,{...row,limit:120})}
+                ${engField('certificate','负责人证书及编号',b.certificate,{...row,limit:160})}
+                ${engField('offered_quality','承诺质量',b.offered_quality,{...row,limit:1000})}
+                ${engField('source','核对依据或资料来源',b.source,{...row,limit:1000})}
+            </div>
+            <div class="eng-recommend">
+                <label class="eng-check" for="eng-${id}-candidate"><input id="eng-${id}-candidate" type="checkbox" data-eng-bid="candidate"${b.candidate?' checked':''}${b.eligibility==='invalid'&&!b.candidate?' disabled':''}><span>推荐为中标候选人</span></label>
+                <div class="eng-field eng-rank"${hasRank?'':' hidden'}><label for="eng-${id}-rank">推荐名次</label><input id="eng-${id}-rank" data-eng-bid="rank" type="text" inputmode="numeric" maxlength="5" value="${engText(b.rank)}"${hasRank?'':' disabled'}></div>
+            </div>
+        </fieldset>
+    </details>`;
+}
+
+function engineeringBiddersHtml(state, openRows) {
+    const rows = state.bidders.map((b,i) => engineeringBidderHtml(b,state,openRows ? openRows.has(String(b.registration_id)) : i===0)).join('');
+    const waiting = state.electronic ? '请在开标阶段登记解密后的投标人。' : '请先在供应商报名中登记本标段投标人。';
+    return `<div class="eng-section-heading"><h4>投标人与候选人</h4><span data-eng-roster-count></span></div>
+        ${state.opening_locked?'<p class="eng-notice">电子标报名有效性确认后，可登记投标响应及候选人。</p>':''}
+        ${rows ? `<p class="eng-hint">有效性取自实际参与名单。待核投标人进入候选名单时，导出表会标明待核。</p>${rows}` : `<p class="eng-empty">本标段暂无投标人。${waiting}</p>`}`;
+}
+
+function engBrowserFilename(response, fallback) {
+    const encoded = (response.headers.get('Content-Disposition') || '').match(/filename\*=UTF-8''([^;]+)/i);
+    let name = fallback;
+    if (encoded) { try { name = decodeURIComponent(encoded[1]); } catch (_) { /* Use the scope label. */ } }
+    const stem = name.replace(/\.xlsx$/i,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/^[.\s]+|[.\s]+$/g,'').slice(0,175);
+    return `${stem || '工程招标公示核对表'}.xlsx`;
+}
+
+async function exportEngineeringLot(url, state) {
+    const version = {revision:state.revision, roster_token:state.roster_token};
+    if (isDesktopApp() && !(typeof applicationAccessMode !== 'undefined' && applicationAccessMode === 'read_only')) {
+        const saved = await api('POST',`${url}/export?save=1`,version);
+        if (!saved?.path) throw new Error('未收到保存路径，请核对文件保存位置。');
+        return `已保存至 ${saved.path}`;
+    }
+    const response = await localFetch(`${url}/export?${new URLSearchParams(version)}`);
+    if (!response.ok) {
+        const info = await response.json().catch(()=>({}));
+        const error = new Error(info.error || '下载失败，请重试。');
+        error.status = response.status;
+        throw error;
+    }
+    const file = await response.blob(), objectUrl = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = engBrowserFilename(response,`${state.project_number || state.project_name || ''}-${state.lot_name || '整体项目'}-工程招标公示核对表.xlsx`);
+    document.body.append(link);
+    try { link.click(); } finally { link.remove(); setTimeout(()=>URL.revokeObjectURL(objectUrl),1500); }
+    return '已交给浏览器下载。';
+}
+
+function engineeringValidation(fields, bidders, ranked) {
+    const errors = {}, ranks = new Map();
+    function check(field, condition, message) {
+        if (field && !condition) errors[field.id] = message;
+    }
+    function days(field) {
+        const value = field.value.trim();
+        check(field, !value || (/^\d+$/.test(value) && Number(value)>=1 && Number(value)<=99999), '工期请填 1 至 99999 的整天数。');
+    }
+    function price(field, percentage) {
+        const value = field.value.trim();
+        const valid = percentage ? /^\d+(?:\.\d{1,6})?$/.test(value) && Number(value)<=100 : /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value)<=999999999999.99;
+        check(field, !value || valid, percentage ? '百分比请填 0 至 100，最多六位小数。' : '金额请填 0 至 999999999999.99 元，最多两位小数。');
+    }
+    days(fields.days);
+    price(fields.ceiling,false);
+    for (const row of bidders) {
+        days(row.offered_days);
+        price(row.quote,fields.pricing.value!=='amount');
+        if (row.candidate.checked && row.eligibility==='invalid') check(row.candidate,false,'无效投标人不能推荐为候选人。');
+        if (!ranked || !row.candidate.checked) continue;
+        const number = Number(row.rank.value.trim());
+        check(row.rank, /^\d+$/.test(row.rank.value.trim()) && number>=1 && number<=99999, '请为候选人填写 1 至 99999 的整数名次。');
+        if (errors[row.rank.id]) continue;
+        if (ranks.has(number)) {
+            check(ranks.get(number),false,`第 ${number} 名重复，请核对候选人排名。`);
+            check(row.rank,false,`第 ${number} 名重复，请核对候选人排名。`);
+        } else ranks.set(number,row.rank);
+    }
+    return errors;
+}
+
+async function showEngineeringLot(initialKey = 0, initialPage = 'settings', configuredOnly = false) {
+    const project = currentProject;
+    if (!project) return;
+    const scopes = engineeringScopes(project,configuredOnly);
+    if (!scopes.length) return;
+    let key = scopes.some(s=>s.key===Number(initialKey)) ? Number(initialKey) : scopes[0].key;
+    let page = initialPage==='bidders'?'bidders':'settings', state = null, busy = '', conflict = false;
+    let fields = {}, bidders = [];
+    const changed = new Set();
+    const scopeName = id => scopes.find(s=>s.key===id)?.name || '整体项目';
+    const url = id => `/api/projects/${Number(project.id)}/engineering-lots/${id}`;
+    const permit = permission => typeof hasAccountPermission !== 'function' || hasAccountPermission(permission);
+    const restricted = () => typeof applicationAccessMode !== 'undefined' && ['read_only','blocked'].includes(applicationAccessMode);
+    const readOnly = () => state?.read_only || project.is_terminated || !permit('edit_projects') || restricted();
+    const options = scopes.map(scope=>`<option value="${scope.key}"${scope.key===key?' selected':''}>${engText(scope.name)}</option>`).join('');
+    const title = [project.number,project.name].filter(Boolean).join(' · ');
+    const html = `<div id="engineeringLotDialog">
+        <div class="eng-context"><div class="eng-project">${engText(title)}</div>
+            <div class="eng-field"><label for="engineeringLotScope">当前办理范围</label><select id="engineeringLotScope">${options}</select></div></div>
+        <p id="engineeringReadOnly" class="eng-notice" hidden></p>
+        <p id="engineeringCheckNotice" class="eng-hint" hidden></p>
+        <div class="eng-tabs" role="tablist" aria-label="工程招标资料">
+            <button type="button" id="eng-tab-settings" role="tab" aria-controls="eng-panel-settings" data-eng-page="settings">标段要求</button>
+            <button type="button" id="eng-tab-bidders" role="tab" aria-controls="eng-panel-bidders" data-eng-page="bidders">投标与评审</button>
+        </div>
+        <div id="eng-panel-settings" role="tabpanel" aria-labelledby="eng-tab-settings"></div>
+        <div id="eng-panel-bidders" role="tabpanel" aria-labelledby="eng-tab-bidders" hidden></div>
+    </div>`;
+    function discard(title) {
+        return !changed.size || confirmDialog(title,`${scopeName(key)}有未保存的修改。放弃后将以已保存记录为准。`,'放弃修改','btn-danger');
+    }
+    showModal('工程招标',html,null,{wide:true,beforeClose:()=>!['save','export'].includes(busy) && discard('离开工程招标')});
+    const root = document.getElementById('engineeringLotDialog'), footer = document.getElementById('modalFooter');
+    const live = () => root.isConnected && Number(currentProject?.id)===Number(project.id);
+    const scopeSelect = root.querySelector('#engineeringLotScope');
+    footer.style.display='flex';
+    footer.innerHTML=`<div class="eng-footer">
+        <p id="engineeringLotStatus" role="status" aria-live="polite"></p><div class="eng-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="engineeringLotReload" hidden>重新读取</button>
+        <button type="button" class="btn btn-secondary" id="engineeringLotExport" data-account-permission="export_data">导出公示核对表</button>
+        <button type="button" class="btn btn-secondary" id="engineeringLotClose">关闭</button>
+        <button type="button" class="btn btn-primary" id="engineeringLotSave" data-account-permission="edit_projects">保存标段</button>
+        </div></div>`;
+    const saveButton = footer.querySelector('#engineeringLotSave'), exportButton = footer.querySelector('#engineeringLotExport');
+    const reload = footer.querySelector('#engineeringLotReload'), feedback = footer.querySelector('#engineeringLotStatus');
+    const tabs = [...root.querySelectorAll('[data-eng-page]')];
+    function status(value, error = false) {
+        feedback.classList.toggle('eng-error',error);
+        if (feedback.textContent!==value) feedback.textContent=value;
+    }
+    function exportRestriction() {
+        if (!permit('export_data')) return '当前账号没有导出权限';
+        if (changed.size) return '请先保存修改，再导出当前标段公示核对表';
+        if (state?.stale_validity) return '请先在开标或评标阶段重新确认实际参与名单';
+        if (state?.needs_review || conflict) return '需要重新核对当前名单、有效性和报价';
+        return state?.bidders?.some(b=>b.candidate)?'':'请先在投标与评审中推荐候选人并保存';
+    }
+    function syncControls() {
+        const locked = Boolean(busy), exportReason = exportRestriction();
+        scopeSelect.disabled=locked;
+        root.querySelectorAll('[role="tabpanel"]').forEach(panel=>panel.inert=locked);
+        root.setAttribute('aria-busy',String(locked));
+        tabs.forEach(tab=>tab.disabled=locked || !state);
+        saveButton.hidden=Boolean(state && readOnly());
+        saveButton.disabled=locked || !state || readOnly() || (!changed.size && !state.needs_review && Number(state.revision)>0);
+        const saveLabel=busy==='save'?'保存中…':state?.needs_review?'核对并保存':'保存标段';
+        if (saveButton.textContent!==saveLabel) saveButton.textContent=saveLabel;
+        exportButton.disabled=locked || !state || Boolean(exportReason);
+        exportButton.title=exportReason || '导出当前标段的 Excel 公示核对表';
+        footer.querySelector('#engineeringLotClose').disabled=['save','export'].includes(busy);
+        reload.hidden=!conflict;
+        reload.disabled=locked;
+    }
+    function setPage(next, focus = false) {
+        page=next;
+        for (const tab of tabs) {
+            const active=tab.dataset.engPage===page;
+            tab.setAttribute('aria-selected',String(active));
+            tab.tabIndex=active?0:-1;
+            root.querySelector('#'+tab.getAttribute('aria-controls')).hidden=!active;
+            if (active && focus) tab.focus({preventScroll:true});
+        }
+    }
+    function updateSummary(row) {
+        const selected=row.candidate.checked, ranked=fields.ranked.checked && selected;
+        row.rank.closest('.eng-rank').hidden=!ranked;
+        row.rank.disabled=!ranked;
+        row.candidate.disabled=row.eligibility==='invalid' && !selected;
+        const terms=tenderPriceTerms(fields.pricing.value), value=row.quote.value.trim();
+        row.node.querySelector('[data-eng-quote-label]').textContent=`${terms.label}（${terms.unit}）`;
+        row.node.querySelector('[data-eng-quote-unit]').textContent=terms.unit;
+        const recommendation=selected ? (ranked && row.rank.value.trim() ? `候选第 ${row.rank.value.trim()} 名` : '已推荐') : '';
+        row.node.querySelector('[data-eng-bid-summary]').textContent=[value ? value+terms.unit : '报价待填',recommendation].filter(Boolean).join(' · ');
+    }
+    function updateCount() {
+        root.querySelector('[data-eng-roster-count]').textContent=`${bidders.length} 家投标 · 已推荐 ${bidders.filter(row=>row.candidate.checked).length} 家`;
+    }
+    const valueOf = el => el.type==='checkbox'?el.checked:el.value.trim();
+    function render(next, openRows) {
+        window.PMForms?.clearErrors(root);
+        state=next;
+        changed.clear();
+        conflict=false;
+        const notice=root.querySelector('#engineeringReadOnly');
+        notice.hidden=!readOnly();
+        notice.textContent=state.read_only_reason || (project.is_terminated?'项目已关闭，工程登记只读。':'当前为只读查看。');
+        const review=root.querySelector('#engineeringCheckNotice');
+        review.textContent=state.stale_validity?'实际参与名单已有变动。请在开标或评标阶段重新确认名单，再核对本标段。'
+            :state.needs_review?'投标名单、有效性或报价已有更新。请在“投标与评审”核对后保存，再导出公示核对表。'
+            :!state.bidders.some(b=>b.candidate)?'当前标段还没有已保存的候选人。推荐候选人并保存后可导出公示核对表。':'';
+        review.hidden=!review.textContent;
+        root.querySelector('#eng-panel-settings').innerHTML=engineeringSettingsHtml(state);
+        root.querySelector('#eng-panel-bidders').innerHTML=engineeringBiddersHtml(state,openRows);
+        const controls=(host,selector,attr)=>Object.fromEntries([...host.querySelectorAll(selector)].map(el=>[el.dataset[attr],el]));
+        fields=controls(root,'[data-eng-setting]','engSetting');
+        const rows = new Map(state.bidders.map(b=>[String(b.registration_id),b]));
+        bidders=[...root.querySelectorAll('[data-eng-row]')].map(node=>({
+            node, id:Number(node.dataset.engRow),eligibility:rows.get(node.dataset.engRow).eligibility,
+            ...controls(node,'[data-eng-bid]','engBid'),
+        }));
+        for(const field of root.querySelectorAll('[data-eng-setting],[data-eng-bid]')) field.engSaved=valueOf(field);
+        root.querySelector('[data-eng-settings]').disabled=Boolean(readOnly());
+        for(const row of bidders) {
+            row.node.querySelector('fieldset').disabled=Boolean(readOnly() || state.opening_locked);
+            updateSummary(row);
+        }
+        updateCount();
+        setPage(page);
+    }
+    async function load(id) {
+        if (busy) return;
+        busy='load';syncControls();status(`正在读取${scopeName(id)}…`);
+        try {
+            const next=await api('GET',url(id));
+            if (!live()) return;
+            key=id;scopeSelect.value=String(key);
+            render(next);
+            document.getElementById('modalBody').scrollTop=0;
+            status('');
+        } catch(error) {
+            if (live()) {scopeSelect.value=String(key);conflict=true;status(`读取失败。${error.message}`,true);}
+        } finally {
+            busy='';if(live())syncControls();
+        }
+    }
+    function changedField(event) {
+        const el=event.target;
+        if (!state || busy || readOnly() || !el.matches('[data-eng-setting],[data-eng-bid]')) return;
+        const wasDirty=changed.size>0;
+        if (valueOf(el)===el.engSaved) changed.delete(el); else changed.add(el);
+        if (el===fields.pricing || el===fields.ranked) bidders.forEach(updateSummary);
+        if (el.matches('[data-eng-bid="candidate"],[data-eng-bid="quote"],[data-eng-bid="rank"]')) {
+            const row=bidders.find(row=>row.node===el.closest('[data-eng-row]'));
+            if(row)updateSummary(row);
+            if(el.dataset.engBid==='candidate')updateCount();
+        }
+        if (!conflict) status(changed.size?'有未保存的修改':'');
+        if (wasDirty!==Boolean(changed.size)) syncControls();
+    }
+    function payload() {
+        const settings=Object.fromEntries(Object.entries(fields).map(([key,el])=>[key,valueOf(el)]));
+        const entries=bidders.map(row=>({
+            registration_id:row.id,quote:valueOf(row.quote),manager:valueOf(row.manager),certificate:valueOf(row.certificate),
+            offered_days:valueOf(row.offered_days),offered_quality:valueOf(row.offered_quality),source:valueOf(row.source),
+            candidate:row.candidate.checked,rank:settings.ranked && row.candidate.checked ? Number(row.rank.value) : null,
+        }));
+        return {revision:state.revision,roster_token:state.roster_token,settings,bidders:entries};
+    }
+    async function save() {
+        if (!live() || busy || !state || readOnly() || saveButton.disabled) return;
+        const errors=engineeringValidation(fields,bidders,fields.ranked.checked);
+        const first=root.ownerDocument.getElementById(Object.keys(errors)[0] || '');
+        window.PMForms?.clearErrors(root);
+        if (first) {
+            setPage(first.closest('[data-eng-row]')?'bidders':'settings');
+            window.PMForms?.showErrors(root,errors);
+            status(errors[first.id],true);
+            return;
+        }
+        busy='save';syncControls();status('正在保存标段…');
+        try {
+            const next=await api('PUT',url(key),payload());
+            if (!live()) return;
+            const openRows=new Set([...root.querySelectorAll('[data-eng-row][open]')].map(node=>node.dataset.engRow));
+            render(next,openRows);
+            const p=currentProject;
+            if (Number(next.revision)>0) {
+                p.engineering_lots=[...(p.engineering_lots||[]).filter(item=>(Number(item.lot_id)||0)!==key),{lot_id:next.lot_id,pricing:next.settings.pricing}];
+            }
+            if (next.electronic && Number(next.revision)>0 && typeof syncEngineeringOpening === 'function') await syncEngineeringOpening(p);
+            if(live())status(Number(next.revision)>0?`${scopeName(key)}已保存。`:'尚无登记内容。');
+        } catch(error) {
+            if (live()) {conflict=error.status===409;status(`保存失败，修改已保留。${error.message}`,true);}
+        } finally {
+            busy='';if(live())syncControls();
+        }
+    }
+    async function exportLot() {
+        if (!live() || busy || !state || exportButton.disabled || exportRestriction()) return;
+        busy='export';syncControls();status('正在生成公示核对表…');
+        try {const message=await exportEngineeringLot(url(key),state);if(live())status(message);}
+        catch(error) {if(live()){conflict=error.status===409;status(`导出失败。${error.message}`,true);}}
+        finally {busy='';if(live())syncControls();}
+    }
+    tabs.forEach((tab,index)=>{
+        tab.onclick=()=>setPage(tab.dataset.engPage);
+        tab.onkeydown=event=>{
+            if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+            event.preventDefault();
+            const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:1-index;
+            setPage(tabs[next].dataset.engPage,true);
+        };
+    });
+    scopeSelect.onchange=async()=>{
+        const id=Number(scopeSelect.value);
+        scopeSelect.value=String(key);
+        if (id===key || busy || !scopes.some(s=>s.key===id)) return;
+        if (await discard('切换办理范围') && live()) await load(id);
+    };
+    reload.onclick=async()=>{if (!busy && await discard('重新读取当前标段') && live()) await load(key);};
+    saveButton.onclick=save;
+    exportButton.onclick=exportLot;
+    footer.querySelector('#engineeringLotClose').onclick=closeModal;
+    root.addEventListener('input',changedField);
+    root.addEventListener('change',changedField);
+    setPage(page);
+    await load(key);
+    if (live() && document.activeElement===document.body) scopeSelect.focus({preventScroll:true});
+}
 // ── Init (带全局Loading) ──
 async function init() {
     document.title = '项目管理系统';
@@ -18036,9 +19687,10 @@ async function init() {
     showLoading('正在加载项目数据...');
     try {
         currentIsAdmin = (window.CURRENT_USER || {}).is_admin || false;
+        const deferSidebar = typeof MobileWorkspace !== 'undefined' && MobileWorkspace.prefersMobile();
         const [info] = await Promise.all([
             systemInfo ? Promise.resolve(systemInfo) : api('GET', '/api/system-info'),
-            loadAllProjects(),
+            deferSidebar ? null : loadAllProjects(),
             loadProcurementCatalog(),
         ]);
         systemInfo = info;
@@ -18057,6 +19709,8 @@ async function init() {
         if (typeof initNotificationCenter === 'function') initNotificationCenter();
         hideLoading();
         document.getElementById('appInitError')?.remove();
+        if (typeof MobileWorkspace !== 'undefined' && MobileWorkspace.start({deferSidebar})) return;
+        if (deferSidebar) await loadAllProjects();
         playViewEnter(document.querySelector('.view.active'));
         if(typeof loadPreferredHome==='function')await loadPreferredHome();
         else loadDashboard().finally(prefetchCommonViews);
@@ -18230,7 +19884,7 @@ if (typeof document !== 'undefined' && document.readyState === 'loading') {
 
 for (const eventName of ['input', 'change', 'compositionstart']) {
     document.addEventListener(eventName, event => {
-        if (!event.target?.closest?.('.sidebar') && isApplicationTextInput(event.target)) {
+        if (!event.target?.closest?.('.sidebar, #mobileWorkspace') && isApplicationTextInput(event.target)) {
             projectEditVersion += 1;
         }
     }, true);
@@ -18238,9 +19892,10 @@ for (const eventName of ['input', 'change', 'compositionstart']) {
 
 document.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    const browsing = document.body?.classList?.contains('mobile-browsing');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        openCommandPalette();
+        if (!browsing) openCommandPalette();
         return;
     }
     // Close only the top layer, preserving forms underneath it.
@@ -18256,10 +19911,10 @@ document.addEventListener('keydown', e => {
             return;
         }
         if (document.getElementById('userMenu')?.classList.contains('open')) {
-            closeUserMenu();
-            document.getElementById('userBtn').focus();
+            closeUserMenu({restoreFocus:true});
             return;
         }
+        if (browsing) return;
         closeCommandPalette();
         closeModal();
         closeSlide();
@@ -18277,6 +19932,11 @@ document.addEventListener('keydown', e => {
                 saveStageAndClose();
             }
         }
+        return;
+    }
+
+    if (browsing) {
+        if ((e.ctrlKey || e.metaKey) && ['e','s','n'].includes(e.key.toLowerCase())) e.preventDefault();
         return;
     }
 

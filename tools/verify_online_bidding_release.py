@@ -214,9 +214,32 @@ def fee_notice_checks(page,client,pid,evidence):
     path=f'/api/projects/{pid}/online-bidding'
     ledger=client.request('GET',path)
     ledger['data'].update(publication_done=True,publication_date='2026-09-21',publication_url='https://example.test/synthetic-publication')
-    client.request('PUT',path,dict(revision=ledger['revision'],data=ledger['data'],stage_key='result_announced',reason='隔离验收公示'))
+    published=client.request('PUT',path,dict(revision=ledger['revision'],data=ledger['data'],stage_key='result_announced',reason='隔离验收公示'))
     page.evaluate("async()=>{await refreshProject();openStageSlide('online_fee_notice');}")
     page.locator('[data-ob-fee-status]').wait_for(state='attached')
+    for key in ('online_fee_notice','archived'):
+        if key=='archived':
+            page.evaluate("openStageSlide('archived')")
+        stage_path=f'/api/projects/{pid}/stages/{key}'
+        with page.expect_response(lambda r:r.url.endswith(stage_path) and r.request.method=='PUT') as completed:
+            page.locator('#stageCompletedLabel').click()
+        require(completed.value.status==200,f'empty fee/notice blocked {key}: {completed.value.text()[:200]}')
+        page.wait_for_function('key=>currentProject?.stages.find(s=>s.key===key)?.completed===true',arg=key)
+    project=client.get_project(pid)
+    keys=('online_fee_notice','archived')
+    completion_times={s['key']:s['completed_at'] for s in project['stages'] if s['key'] in keys}
+    require(all(completion_times.values()) and len(completion_times)==2,'completion timestamps missing')
+    retained=client.request('GET',path)
+    require(retained['revision']==published['revision'] and not retained['data']['fee_received']
+            and not retained['data']['notice_delivered'] and not project['notice_deliveries'],
+            'stage completion created a business receipt or a ledger revision')
+    page.evaluate("openStageSlide('online_fee_notice')")
+    status=page.locator('[data-ob-fee-status]')
+    status.wait_for()
+    require('后补' in status.inner_text() and '未登记' in status.inner_text(),'optional receipt guidance missing')
+    page.get_by_role('button',name='保存并确认到账',exact=True).click()
+    require('实际到账日期' in page.locator('[data-ob-save-error]').inner_text(),'empty explicit fee confirmation accepted')
+    require(client.request('GET',path)['revision']==retained['revision'],'empty fee confirmation wrote ledger')
     choose_today(page,'ob_fee_date')
     page.locator('#ob_fee_reference').fill('隔离成品到账凭证001')
     with page.expect_response(lambda r:r.url.endswith(path) and r.request.method=='PUT') as saved:
@@ -224,13 +247,7 @@ def fee_notice_checks(page,client,pid,evidence):
     require(saved.value.status==200,'fee-only save failed')
     ledger=client.request('GET',path)
     require(ledger['data']['fee_received'] and not ledger['data']['notice_delivered'],'fee save completed notice implicitly')
-    require(not next(s for s in client.get_project(pid)['stages'] if s['key']=='online_fee_notice')['completed'],'fee-only save completed merged stage')
-    page.wait_for_function("()=>document.querySelector('[data-ob-fee-status]').textContent.includes('已确认')")
-    page.locator('#stageCompletedLabel').click()
-    page.locator('#stageSaveError').wait_for(state='attached')
-    require('通知书' in page.locator('#stageSaveError').inner_text(),'missing notice did not identify the actual missing record')
-    require('请先确认服务费到账' not in page.locator('#stageSaveError').inner_text(),'received fee misreported as missing')
-    require(client.request('GET',path)['revision']==ledger['revision'],'invalid completion wrote ledger')
+    require('未登记' in status.inner_text(),'fee confirmation implied notice receipt')
     for theme in ('default','dark','blue','green'):
         page.evaluate('(theme)=>setTheme(theme)',theme)
         for width in (1440,390):
@@ -246,21 +263,26 @@ def fee_notice_checks(page,client,pid,evidence):
     with page.expect_response(lambda r:r.url.endswith('/notice-deliveries') and r.request.method=='POST') as notice:
         page.locator('#modalSaveBtn').click()
     require(notice.value.status in (200,201),'notice registration failed after saved fee')
-    page.wait_for_function("()=>document.querySelector('[data-ob-fee-status]')?.textContent.includes('资料已齐备')")
-    page.locator('#stageCompletedLabel').click()
-    page.wait_for_function("()=>currentProject?.stages.find(s=>s.key==='online_fee_notice')?.completed===true")
+    page.wait_for_function("()=>document.querySelector('[data-ob-fee-status]')?.textContent.includes('已登记')")
+    page.get_by_role('button',name='保存并关闭',exact=True).click()
+    page.locator('#slidePanel.open').wait_for(state='hidden')
     project=client.get_project(pid)
     require(len(project['notice_deliveries'])==1,'notice missing or duplicated')
     ledger=client.request('GET',path)
-    require(ledger['data']['notice_delivered'] and next(s for s in project['stages'] if s['key']=='online_fee_notice')['completed'],'complete fee and notice did not advance stage')
+    require(ledger['data']['notice_delivered'],'actual notice was not confirmed after backfill')
+    require(all(s['completed'] and s['completed_at']==completion_times[s['key']] for s in project['stages'] if s['key'] in keys),
+            'backfilling changed fee/notice or archive completion')
+    page.evaluate("openStageSlide('online_fee_notice')")
+    page.locator('[data-ob-confirm-fee]').wait_for()
     page.evaluate("syncAccountAccess({role:'viewer'})")
     require(page.locator('[data-ob-confirm-fee]').is_disabled(),'viewer sees enabled fee confirmation')
     page.evaluate("syncAccountAccess({role:'admin'});syncApplicationAccess({mode:'read_only'})")
     require(page.locator('[data-ob-confirm-fee]').is_disabled(),'read-only license sees enabled fee confirmation')
     page.evaluate("syncApplicationAccess({mode:'full'})")
     require(page.locator('[data-ob-confirm-fee]').is_enabled(),'fee action not restored with authorization')
-    return dict(fee_saved_before_notice=True,missing_notice_rejected_without_write=True,
-        actual_notice_registered=True,merged_stage_completed=True,viewer_and_read_only_ui_denied=True)
+    return dict(empty_fee_notice_completed=True,archive_completed_before_backfill=True,empty_ledger_unchanged=True,
+        empty_explicit_fee_rejected=True,fee_saved_before_notice=True,actual_notice_registered=True,
+        backfill_preserved_completion_times=True,viewer_and_read_only_ui_denied=True)
 
 
 def choose_today(page,field_id):

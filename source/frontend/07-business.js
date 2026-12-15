@@ -938,10 +938,10 @@ function complaintLotOptions(selected) {
 function addComplaintTargetRow(item={}) {
     const box = document.getElementById('compTargets'); if (!box) return;
     const row = document.createElement('div'); row.className = 'complaint-editor-row target-row';
-    row.innerHTML = `<button type="button" class="row-remove" onclick="this.parentElement.remove()" title="删除">×</button>
-      <div class="form-grid-2"><select class="target-type">${['采购人','招标代理机构','供应商','评审相关','采购文件','采购程序','采购结果','其他'].map(x=>`<option ${item.object_type===x?'selected':''}>${x}</option>`).join('')}</select><input class="target-name" placeholder="对象名称" value="${escHtml(item.object_name||'')}"></div>
-      <div class="form-grid-2"><select class="target-lot">${complaintLotOptions(item.lot_id)}</select><input type="date" class="target-deadline" value="${item.response_deadline||''}" title="要求回复日期"></div>
-      <textarea class="target-matter" rows="2" placeholder="涉及事项">${escHtml(item.matter||'')}</textarea><label class="inline-check"><input type="checkbox" class="target-needs" ${item.needs_statement?'checked':''}> 需要该对象提供说明材料</label>`;
+    row.innerHTML = `<button type="button" class="row-remove" onclick="this.parentElement.remove()" aria-label="删除该对象" title="删除该对象">×</button>
+      <div class="form-grid-2"><select class="target-type" aria-label="对象类型">${['采购人','招标代理机构','供应商','评审相关','采购文件','采购程序','采购结果','其他'].map(x=>`<option ${item.object_type===x?'selected':''}>${x}</option>`).join('')}</select><input class="target-name" aria-label="对象名称" placeholder="对象名称" value="${escHtml(item.object_name||'')}"></div>
+      <div class="form-grid-2"><select class="target-lot" aria-label="对象所属采购包">${complaintLotOptions(item.lot_id)}</select><input type="date" class="target-deadline" aria-label="要求回复日期" value="${item.response_deadline||''}" title="要求回复日期"></div>
+      <textarea class="target-matter" aria-label="涉及事项" rows="2" placeholder="涉及事项">${escHtml(item.matter||'')}</textarea><label class="inline-check"><input type="checkbox" class="target-needs" ${item.needs_statement?'checked':''}> 需要该对象提供说明材料</label>`;
     box.appendChild(row);
 }
 function collectComplaintTargets() {
@@ -950,10 +950,10 @@ function collectComplaintTargets() {
 function addComplaintIssueRow(item={}) {
     const box = document.getElementById('compIssues'); if (!box) return;
     const row = document.createElement('div'); row.className = 'complaint-editor-row issue-row';
-    row.innerHTML = `<button type="button" class="row-remove" onclick="this.parentElement.remove()" title="删除">×</button>
-      <div class="form-grid-2"><input class="issue-title" placeholder="事项标题" value="${escHtml(item.title||'')}"><select class="issue-lot">${complaintLotOptions(item.lot_id)}</select></div>
-      <input class="issue-target" placeholder="对应质疑对象" value="${escHtml(item.target_name||'')}"><textarea class="issue-content" rows="2" placeholder="具体内容">${escHtml(item.content||'')}</textarea>
-      <details><summary>依据与处理结论</summary><textarea class="issue-facts" rows="2" placeholder="事实依据">${escHtml(item.facts||'')}</textarea><textarea class="issue-basis" rows="2" placeholder="法律或采购文件依据">${escHtml(item.legal_basis||'')}</textarea><textarea class="issue-opinion" rows="2" placeholder="处理意见">${escHtml(item.handling_opinion||'')}</textarea><div class="form-grid-2"><select class="issue-conclusion">${['待认定','成立','不成立','部分成立','不予处理'].map(x=>`<option ${item.conclusion===x?'selected':''}>${x}</option>`).join('')}</select><label class="inline-check"><input type="checkbox" class="issue-affects" ${item.affects_result?'checked':''}> 影响采购结果</label></div></details>`;
+    row.innerHTML = `<button type="button" class="row-remove" onclick="this.parentElement.remove()" aria-label="删除该事项" title="删除该事项">×</button>
+      <div class="form-grid-2"><input class="issue-title" aria-label="事项标题" placeholder="事项标题" value="${escHtml(item.title||'')}"><select class="issue-lot" aria-label="事项所属采购包">${complaintLotOptions(item.lot_id)}</select></div>
+      <input class="issue-target" aria-label="对应质疑对象" placeholder="对应质疑对象" value="${escHtml(item.target_name||'')}"><textarea class="issue-content" aria-label="具体内容" rows="2" placeholder="具体内容">${escHtml(item.content||'')}</textarea>
+      <details><summary>依据与处理结论</summary><textarea class="issue-facts" aria-label="事实依据" rows="2" placeholder="事实依据">${escHtml(item.facts||'')}</textarea><textarea class="issue-basis" aria-label="法律或采购文件依据" rows="2" placeholder="法律或采购文件依据">${escHtml(item.legal_basis||'')}</textarea><textarea class="issue-opinion" aria-label="处理意见" rows="2" placeholder="处理意见">${escHtml(item.handling_opinion||'')}</textarea><div class="form-grid-2"><select class="issue-conclusion" aria-label="处理结论">${['待认定','成立','不成立','部分成立','不予处理'].map(x=>`<option ${item.conclusion===x?'selected':''}>${x}</option>`).join('')}</select><label class="inline-check"><input type="checkbox" class="issue-affects" ${item.affects_result?'checked':''}> 影响采购结果</label></div></details>`;
     box.appendChild(row);
 }
 function collectComplaintIssues() {
@@ -1038,7 +1038,7 @@ function renderArchiveCatalogSection(p){
     const items=p.archive_catalog||[], applicable=items.filter(x=>x.applicable), done=applicable.filter(x=>x.complete).length;
     const groups={};items.forEach(x=>(groups[x.category]||(groups[x.category]=[])).push(x));
     const groupHtml=Object.entries(groups).map(([category,list])=>`<div class="archive-group"><h4>${escHtml(category)}</h4>${list.map(x=>`<div class="archive-item ${!x.applicable?'muted':x.complete?'complete':''}"><input type="checkbox" class="archive-batch-check" value="${x.id}" onclick="updateArchiveSelectionCount()" aria-label="选择${escHtml(x.document_name)}"><div><b>${escHtml(x.document_name)}</b><p>${!x.applicable?'不适用':[x.has_original?'原件':'',x.has_scan?'扫描件':'',x.agency_copies?`代理留存${x.agency_copies}份`:'',x.purchaser_copies?`采购人${x.purchaser_copies}份`:'',x.transferred?'已移交':''].filter(Boolean).join(' · ')||'待核验'}${x.missing_reason?` · 缺失：${escHtml(x.missing_reason)}`:''}</p></div><div><button class="icon-text-btn" onclick="showArchiveCatalogForm(${x.id})">核验</button>${x.is_custom?`<button class="icon-text-btn danger" onclick="deleteArchiveCatalogItem(${x.id})">删除</button>`:''}</div></div>`).join('')}</div>`).join('');
-    return `<div class="biz-sec"><div class="biz-bar"><span>归档资料目录　${done}/${applicable.length}</span><button class="btn btn-xs btn-primary" onclick="showArchiveCatalogForm()">+ 自定义资料</button></div><div class="archive-progress"><span style="width:${applicable.length?Math.round(done/applicable.length*100):100}%"></span></div><div class="archive-bulk-bar"><label><input type="checkbox" id="archiveSelectAll" onchange="toggleAllArchiveItems(this.checked)"> 全选</label><span id="archiveSelectedCount">已选 0 项</span><button class="btn btn-xs btn-primary" onclick="showBulkArchiveForm()">批量核验</button></div><div class="biz-body archive-catalog">${groupHtml}</div></div><div class="biz-sec"><div class="biz-bar"><span>采购方存档资料移交</span></div><div class="biz-body"><div class="toggle-row" onclick="toggleProcurementArchive()"><div class="toggle-switch"><input type="checkbox" id="procArchiveSent" ${p.procurement_archive_sent?'checked':''} onclick="event.stopPropagation();toggleProcurementArchive()"><span class="toggle-slider toggle-success"></span></div><span class="toggle-label">${p.procurement_archive_sent?'已移交采购方存档资料':'尚未移交采购方存档资料'}</span>${p.procurement_archive_sent_date?`<small>${p.procurement_archive_sent_date}</small>`:''}</div></div></div>`;
+    return `<div class="biz-sec"><div class="biz-bar"><span>归档资料目录　${done}/${applicable.length}</span><button class="btn btn-xs btn-primary" onclick="showArchiveCatalogForm()">+ 自定义资料</button></div><div class="archive-progress"><span style="width:${applicable.length?Math.round(done/applicable.length*100):100}%"></span></div><div class="archive-bulk-bar"><label><input type="checkbox" id="archiveSelectAll" onchange="toggleAllArchiveItems(this.checked)"> 全选</label><span id="archiveSelectedCount">已选 0 项</span><button class="btn btn-xs btn-primary" onclick="showBulkArchiveForm()">批量核验</button></div><div class="biz-body archive-catalog">${groupHtml}</div></div><div class="biz-sec"><div class="biz-bar"><span>采购方存档资料移交</span></div><div class="biz-body"><label class="toggle-row"><span class="toggle-switch"><input type="checkbox" id="procArchiveSent" ${p.procurement_archive_sent?'checked':''} data-account-permission="edit_projects" onchange="toggleProcurementArchive(this)"><span class="toggle-slider toggle-success"></span></span><span class="toggle-label">${p.procurement_archive_sent?'已移交采购方存档资料':'尚未移交采购方存档资料'}</span>${p.procurement_archive_sent_date?`<small>${escHtml(p.procurement_archive_sent_date)}</small>`:''}</label></div></div>`;
 }
 function selectedArchiveIds(){return [...document.querySelectorAll('.archive-batch-check:checked')].map(x=>Number(x.value));}
 function updateArchiveSelectionCount(){const all=[...document.querySelectorAll('.archive-batch-check')],selected=all.filter(x=>x.checked);const text=document.getElementById('archiveSelectedCount');if(text)text.textContent=`已选 ${selected.length} 项`;const master=document.getElementById('archiveSelectAll');if(master){master.checked=all.length>0&&selected.length===all.length;master.indeterminate=selected.length>0&&selected.length<all.length;}}
@@ -1055,16 +1055,37 @@ function showArchiveCatalogForm(id){
     showModal(item?'核验归档资料':'添加自定义归档资料',html,async()=>{if(!item){const name=document.getElementById('archiveName').value.trim();if(!name){toast('请填写资料名称','warning');return false;}await api('POST',`/api/projects/${currentProject.id}/archive-catalog`,{category:document.getElementById('archiveCategory').value.trim(),document_name:name});}else{await api('PUT',`/api/projects/${currentProject.id}/archive-catalog/${id}`,{applicable:document.getElementById('archiveApplicable').checked,has_original:document.getElementById('archiveOriginal').checked,has_scan:document.getElementById('archiveScan').checked,transferred:document.getElementById('archiveTransferred').checked,agency_copies:document.getElementById('archiveAgencyCopies').value,purchaser_copies:document.getElementById('archivePurchaserCopies').value,missing_reason:document.getElementById('archiveMissing').value.trim(),notes:document.getElementById('archiveItemNotes').value.trim()});}closeModal();await refreshProject();reopenStageModule('archive');});
 }
 async function deleteArchiveCatalogItem(id){if(!await confirmDialog('删除归档项','确定删除这个自定义归档项？','删除','btn-danger'))return;await api('DELETE',`/api/projects/${currentProject.id}/archive-catalog/${id}`);await refreshProject();reopenStageModule('archive');}
-async function toggleProcurementArchive() {
+async function toggleProcurementArchive(control = document.getElementById('procArchiveSent')) {
     const p = currentProject;
-    if (!p) return;
-    const val = !p.procurement_archive_sent;
+    if (!p || !control || control.disabled) return;
+    const previous = Boolean(p.procurement_archive_sent);
+    if (!hasAccountPermission('edit_projects') || ['read_only','blocked'].includes(applicationAccessMode)) {
+        control.checked = previous;
+        return;
+    }
+    const val = !previous;
+    control.disabled = true;
     try {
         await api('PUT','/api/projects/'+p.id,{procurement_archive_sent: val});
-        toast(val ? '✅ 已标记寄出采购方存档资料' : '↩️ 已撤销寄出标记','success');
+        p.procurement_archive_sent = val;
+        control.checked = val;
+        const label = control.closest('.toggle-row')?.querySelector('.toggle-label');
+        if (label) label.textContent = val ? '已移交采购方存档资料' : '尚未移交采购方存档资料';
+        toast(val ? '已标记移交采购方存档资料' : '已撤销移交标记','success');
+    } catch(e) {
+        control.checked = previous;
+        toast('移交状态保存失败，'+e.message,'error');
+        return;
+    } finally {
+        control.disabled = !hasAccountPermission('edit_projects') || ['read_only','blocked'].includes(applicationAccessMode);
+    }
+    if (currentProject?.id !== p.id || !control.isConnected) return;
+    try {
         await refreshProject();
-        reopenStageModule('archive');
-    } catch(e) { toast('❌ '+e.message,'error'); }
+        if (currentProject?.id === p.id && control.isConnected) reopenStageModule('archive');
+    } catch {
+        toast('移交状态已保存，刷新失败，请稍后刷新项目','warning');
+    }
 }
 
 function showArchiveForm(id) {

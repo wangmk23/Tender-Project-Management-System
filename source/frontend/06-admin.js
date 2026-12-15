@@ -289,6 +289,7 @@ async function deleteCurrentProject() {
 
 // ── Init ──
 function logout() {
+    if (typeof MobileWorkspace !== 'undefined') MobileWorkspace.endSession();
     if (typeof stopDeviceAdmissionSummaryPolling === 'function') stopDeviceAdmissionSummaryPolling();
     if (typeof stopDeviceAdmissionPanelPolling === 'function') stopDeviceAdmissionPanelPolling();
     if (typeof stopNotificationPolling === 'function') stopNotificationPolling();
@@ -1256,7 +1257,7 @@ function openRecipientGroupDrawer(groupId) {
     overlay.className = 'recipient-group-drawer-overlay open';
     overlay.innerHTML = `<button class="recipient-group-drawer-backdrop" onclick="closeRecipientGroupDrawer()" aria-label="关闭"></button>
       <aside class="recipient-group-drawer" role="dialog" aria-modal="true" aria-label="编辑收件组">
-        <div class="recipient-group-drawer-head"><div><strong>${source ? '编辑收件组' : '新增收件组'}</strong><small>最多 20 个组，每组最多 20 个邮箱</small></div><button class="btn btn-icon" onclick="closeRecipientGroupDrawer()"><span data-ui-icon='✕'></span></button></div>
+        <div class="recipient-group-drawer-head"><div><strong>${source ? '编辑收件组' : '新增收件组'}</strong><small>最多 20 个组，每组最多 20 个邮箱</small></div><button type="button" class="btn btn-icon" aria-label="关闭收件组编辑" onclick="closeRecipientGroupDrawer()"><span data-ui-icon='✕'></span></button></div>
         <div class="recipient-group-drawer-body">
           <div class="setting-field"><label for="recipientGroupName">组名</label><input id="recipientGroupName" maxlength="40" value="${escHtml(recipientGroupDraft.name)}" placeholder="例如：项目负责人"></div>
           <div class="setting-field"><label for="recipientGroupEmails">收件邮箱</label><textarea id="recipientGroupEmails" rows="5" placeholder="每行一个邮箱">${escHtml(recipientGroupDraft.recipients.join('\n'))}</textarea><small>邮箱不区分大小写，重复地址会自动合并。</small></div>
@@ -1638,23 +1639,31 @@ function initUserUI() {
     const manage = document.getElementById('menuUserMgmt');if (manage) manage.style.display = account.role === 'admin' ? '' : 'none';
 }
 
-function closeUserMenu() {
-    document.getElementById('userMenu').classList.remove('open');
+function closeUserMenu({restoreFocus = false} = {}) {
+    const menu = document.getElementById('userMenu');
+    const trigger = menu.returnFocusElement || document.getElementById('userBtn');
+    menu.classList.remove('open');
     document.getElementById('userBtn').setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-expanded','false');
     document.removeEventListener('click', closeUserMenuOutside);
     document.removeEventListener('focusin', closeUserMenuOutside);
+    if (restoreFocus) trigger.focus({preventScroll:true});
+    menu.returnFocusElement = null;
 }
 function toggleUserMenu(e) {
     e.stopPropagation();
     const menu = document.getElementById('userMenu');
     if (menu.classList.contains('open')) return closeUserMenu();
+    const userMenuTrigger = e.target?.closest?.('#userBtn, [data-m-action="account"]') || document.getElementById('userBtn');
+    menu.returnFocusElement = userMenuTrigger;
     menu.classList.add('open');
-    document.getElementById('userBtn').setAttribute('aria-expanded', 'true');
+    userMenuTrigger.setAttribute('aria-expanded','true');
     document.addEventListener('click', closeUserMenuOutside);
     document.addEventListener('focusin', closeUserMenuOutside);
+    if (userMenuTrigger.dataset.mAction === 'account') menu.querySelector('button:not([disabled])')?.focus({preventScroll:true});
 }
 function closeUserMenuOutside(e) {
-    if (!e.target.closest?.('#userBtn, #userMenu')) closeUserMenu();
+    if (!e.target.closest?.('#userBtn, #userMenu, [data-m-action="account"]')) closeUserMenu();
 }
 
 // ── Change Password (self) ──
@@ -1748,7 +1757,7 @@ function renderUserList() {
           </div>
           <button class="btn btn-primary" onclick="showUserForm(0)">＋ 新增用户</button>
         </div>
-        <input class="user-search-input" id="userSearchInput" placeholder="搜索账号、姓名、角色或状态..." value="${escHtml(keyword)}" oninput="renderUserList()">
+        <input class="user-search-input" id="userSearchInput" aria-label="搜索账号、姓名、角色或状态" placeholder="搜索账号、姓名、角色或状态..." value="${escHtml(keyword)}" oninput="renderUserList()">
         <div class="user-list">${rows || '<div class="user-empty">没有匹配的用户</div>'}</div>
       </div>`;
     const search = document.getElementById('userSearchInput');

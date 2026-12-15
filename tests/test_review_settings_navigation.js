@@ -84,3 +84,25 @@ test('Ctrl+E saves a managed stage sheet but leaves nested dialogs in charge',()
     press();assert.deepEqual(calls,['stage','modal']);
     dialog={container:{id:'pmDateTimePopup'}};press();assert.deepEqual(calls,['stage','modal']);
 });
+
+test('手机查询时全局快捷键不会保存背后的项目，预览仍能用 Escape 关闭',()=>{
+    let handler, dialog=null;
+    const calls=[];
+    const document={
+        body:{classList:{contains:name=>name==='mobile-browsing'}},
+        addEventListener:(_name,fn)=>{handler=fn;},
+        getElementById:id=>({classList:{contains:key=>key==='active' && ['view-project','tab-info'].includes(id)}}),
+        querySelector:()=>null
+    };
+    const context=vm.createContext({document,currentProject:{id:11},editingStageKey:null,
+        topManagedDialog:()=>dialog,isApplicationTextInput:()=>false,
+        saveProjectInfo:()=>calls.push('save'),showNewProjectModal:()=>calls.push('new'),
+        openCommandPalette:()=>calls.push('commands'),switchProjectTab:()=>calls.push('tab')});
+    const bootstrap=read('08-bootstrap.js');
+    vm.runInContext(bootstrap.slice(bootstrap.indexOf("document.addEventListener('keydown'"),bootstrap.indexOf("window.addEventListener('pagehide'")),context);
+    for(const key of ['s','k','n','2']) handler({key,ctrlKey:key!=='2',preventDefault(){}});
+    assert.deepEqual(calls,[]);
+    dialog={container:{id:'docPreviewOverlay'},close:()=>calls.push('close')};
+    handler({key:'Escape',preventDefault(){}});
+    assert.deepEqual(calls,['close']);
+});

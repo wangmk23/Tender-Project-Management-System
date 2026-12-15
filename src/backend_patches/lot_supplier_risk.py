@@ -1042,6 +1042,9 @@ def save_lot_rule(database, project, lot, minimum, basis, actor_id) -> dict:
         database, lot.id, now,
         minimum_supplier_override=minimum, override_basis=basis,
     )
+    # A registration draft is an answer to the minimum shown when it opened.
+    if _execute(database.session, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='electronic_tender_ledgers'").fetchone():
+        _execute(database.session, "UPDATE electronic_tender_ledgers SET revision=revision+1 WHERE project_id=:p", {"p": project.id})
     payload = {"minimum": minimum, "basis": basis, "actor_id": actor_id}
     _insert_event(database, f"lot_rule|{project.id}|{lot.id}|{uuid.uuid4().hex}", project.id, lot.id, "lot_rule_updated", payload, now)
     return {"lot_id": lot.id, "minimum_supplier_override": minimum, "override_basis": basis}

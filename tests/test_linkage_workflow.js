@@ -90,3 +90,32 @@ test('refund work appears before collapsed generic stage fields without losing t
  assert(d.getElementById('refundWork').compareDocumentPosition(general)&w.Node.DOCUMENT_POSITION_FOLLOWING);
  general.open=true;d.getElementById('stageNotes').value='退款核对草稿';assert.equal(d.getElementById('stageNotes').value,'退款核对草稿');
 });
+
+test('archive transfer respects read-only state and rolls back a failed update', async t => {
+    const {w,d,p} = setup(t);
+    const host = d.getElementById('slideBody');
+    host.innerHTML = w.renderArchiveCatalogSection(p);
+    const control = d.getElementById('procArchiveSent');
+    assert.ok(control.labels.length);
+    let writes = 0;
+    w.api = async () => { writes++; throw new Error('保存失败'); };
+    w.hasAccountPermission = () => false;
+    control.checked = true;
+    await w.toggleProcurementArchive(control);
+    assert.equal(writes, 0);
+    assert.equal(control.checked, false);
+    w.hasAccountPermission = () => true;
+    control.checked = true;
+    await w.toggleProcurementArchive(control);
+    assert.equal(writes, 1);
+    assert.equal(control.checked, false);
+    assert.equal(control.disabled, false);
+});
+test('procurement and progress cards have named native keyboard targets', t => {
+    const {w,d,p} = setup(t);
+    const card = d.createElement('div');
+    card.innerHTML = w.procureCard(p);
+    assert.equal(card.querySelector('.pc-name button[type="button"]').textContent,p.name);
+    w.renderTimeline(p);
+    assert.equal(d.querySelector('.timeline-content button[type="button"]').textContent,'编制');
+});

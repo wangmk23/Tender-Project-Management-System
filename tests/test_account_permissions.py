@@ -93,6 +93,8 @@ class AccountPermissionTests(unittest.TestCase):
             ('/api/projects/<int:pid>/attachments', 'api_upload_attachment', ['POST']),
             ('/api/projects/<int:pid>/complaints/<int:cid>/events/<int:eid>/attachments', 'api_upload_complaint_event_attachments', ['POST']),
             ('/api/projects/<int:pid>/registrations', 'api_get_registrations', ['GET']),
+            ('/api/projects/<int:pid>/engineering-lots/<int:key>', 'engineering_tender', ['GET', 'PUT']),
+            ('/api/projects/<int:pid>/engineering-lots/<int:key>/export', 'engineering_export', ['GET', 'POST']),
             ('/api/projects/<int:pid>/stages/<stage_key>', 'api_update_stage', ['PUT']),
             ('/api/attachments/<int:aid>', 'api_modify_attachment', ['PUT', 'DELETE']),
             ('/api/attachments/<int:aid>/save-local', 'api_save_attachment_local', ['POST']),
@@ -213,6 +215,19 @@ class AccountPermissionTests(unittest.TestCase):
                     self.assertEqual(self.call(path, method, client=client).status_code, 403)
         self.assertEqual(self.calls, [])
         self.assertEqual(self.call('/api/projects/7/registrations', client=client).status_code, 200)
+
+    def test_engineering_review_export_permission_is_independent_of_editing(self):
+        path = '/api/projects/7/engineering-lots/2'
+        client = self.login(2)
+        self.update({'role': 'viewer', 'permissions': {'export_data': True}})
+        self.assertEqual(self.call(path, client=client).status_code, 200)
+        self.assertEqual(self.call(path, 'PUT', {}, client).status_code, 403)
+        for method in ('GET', 'HEAD', 'POST'):
+            self.assertEqual(self.call(path + '/export?save=1', method, client=client).status_code, 200)
+        self.update({'role': 'editor', 'permissions': {'export_data': False, 'edit_projects': True}})
+        self.assertEqual(self.call(path, 'PUT', {}, client).status_code, 200)
+        for method in ('GET', 'HEAD', 'POST'):
+            self.assertEqual(self.call(path + '/export', method, client=client).status_code, 403)
 
     def test_ordinary_attachment_download_requires_export_but_preview_remains_readable(self):
         self.assertEqual(self.update({'role':'viewer'}).status_code,200)

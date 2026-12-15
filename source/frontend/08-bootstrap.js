@@ -7,9 +7,10 @@ async function init() {
     showLoading('正在加载项目数据...');
     try {
         currentIsAdmin = (window.CURRENT_USER || {}).is_admin || false;
+        const deferSidebar = typeof MobileWorkspace !== 'undefined' && MobileWorkspace.prefersMobile();
         const [info] = await Promise.all([
             systemInfo ? Promise.resolve(systemInfo) : api('GET', '/api/system-info'),
-            loadAllProjects(),
+            deferSidebar ? null : loadAllProjects(),
             loadProcurementCatalog(),
         ]);
         systemInfo = info;
@@ -28,6 +29,8 @@ async function init() {
         if (typeof initNotificationCenter === 'function') initNotificationCenter();
         hideLoading();
         document.getElementById('appInitError')?.remove();
+        if (typeof MobileWorkspace !== 'undefined' && MobileWorkspace.start({deferSidebar})) return;
+        if (deferSidebar) await loadAllProjects();
         playViewEnter(document.querySelector('.view.active'));
         if(typeof loadPreferredHome==='function')await loadPreferredHome();
         else loadDashboard().finally(prefetchCommonViews);
@@ -201,7 +204,7 @@ if (typeof document !== 'undefined' && document.readyState === 'loading') {
 
 for (const eventName of ['input', 'change', 'compositionstart']) {
     document.addEventListener(eventName, event => {
-        if (!event.target?.closest?.('.sidebar') && isApplicationTextInput(event.target)) {
+        if (!event.target?.closest?.('.sidebar, #mobileWorkspace') && isApplicationTextInput(event.target)) {
             projectEditVersion += 1;
         }
     }, true);
@@ -209,9 +212,10 @@ for (const eventName of ['input', 'change', 'compositionstart']) {
 
 document.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    const browsing = document.body?.classList?.contains('mobile-browsing');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        openCommandPalette();
+        if (!browsing) openCommandPalette();
         return;
     }
     // Close only the top layer, preserving forms underneath it.
@@ -227,10 +231,10 @@ document.addEventListener('keydown', e => {
             return;
         }
         if (document.getElementById('userMenu')?.classList.contains('open')) {
-            closeUserMenu();
-            document.getElementById('userBtn').focus();
+            closeUserMenu({restoreFocus:true});
             return;
         }
+        if (browsing) return;
         closeCommandPalette();
         closeModal();
         closeSlide();
@@ -248,6 +252,11 @@ document.addEventListener('keydown', e => {
                 saveStageAndClose();
             }
         }
+        return;
+    }
+
+    if (browsing) {
+        if ((e.ctrlKey || e.metaKey) && ['e','s','n'].includes(e.key.toLowerCase())) e.preventDefault();
         return;
     }
 

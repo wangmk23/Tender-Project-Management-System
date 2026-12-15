@@ -266,6 +266,10 @@ def completion_error(key, data):
     return error if field and not data.get(field) else ''
 
 
+def combined_fee_notice(key, roles):
+    return bool(roles) and (key == 'online_fee_notice' or {'service_fee', 'online_fee_notice'}.issubset(roles))
+
+
 def stage_roles(stage):
     """Use the project snapshot's modules; standard ids support older snapshots."""
     key = getattr(stage, 'stage_key', '')
@@ -361,6 +365,15 @@ def register(app, db, models):
 
     def registrations(project):
         return [dict(id=r.id, company_name=r.company_name, lot_id=r.lot_id) for r in project.registrations]
+
+    def advancement_roles(project, key, roles):
+        optional = combined_fee_notice(key, roles)
+        if not optional and 'archived' in roles:
+            optional = any(combined_fee_notice(stage.stage_key, role(project, stage)) for stage in project.stages)
+        if not optional:
+            return roles
+        # The combined stage and its archive depend on publication. Receipts remain independent ledger facts.
+        return [r for r in roles if r not in ('service_fee', 'online_fee_notice', 'archived')] + ['result_announced']
 
     def checked_data(project, raw, previous):
         data = validate(raw.get('data'), registrations(project), [lot.id for lot in project.lots])
@@ -495,7 +508,8 @@ def register(app, db, models):
             if roster_stale(candidate['data'], registrations(project), [lot.id for lot in project.lots]):
                 return refused('报名或采购包已变化，请保留草稿并重新核对平台结果')
             data = checked_data(project, candidate, previous)
-            error = next((completion_error(k, data) for k in roles if completion_error(k, data)), '')
+            advance = advancement_roles(project, key, roles)
+            error = next((completion_error(k, data) for k in advance if completion_error(k, data)), '')
             if error:
                 return refused(error)
             winners = summarize(data)['lots']
@@ -708,6 +722,7 @@ def register(app, db, models):
             return None
         stage = next((s for s in project.stages if s.stage_key == match[2]), None)
         keys = role(project, stage) if stage is not None else [match[2]]
+        keys = advancement_roles(project, match[2], keys)
         if keys and all(key in ('plan_received', 'online_documents', 'doc_prepare', 'doc_review', 'doc_finalized', 'agreement_signed') for key in keys):
             return None
         schema()

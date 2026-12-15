@@ -91,11 +91,9 @@ def register(app,db,models):
             stage_events = [event for cell in payload.get('cells', []) for event in cell.get('events', [])
                             if event.get('stage_key') and event.get('kind') in (None, 'stage')]
             if stage_events:
-                venues = stage_templates.calendar_opening_locations(db.session, text, year, month)
+                metadata = stage_templates.calendar_stage_metadata(db.session, text, year, month)
                 for event in stage_events:
-                    venue = venues.get((event.get('project_id'), event['stage_key']))
-                    if venue:
-                        event['opening_location'] = venue
+                    event.update(metadata.get((event.get('project_id'), event['stage_key']), {}))
             if 1<=month<=12 and 2000<=year<=2100:
                 _,tg=_modules();events=tg.calendar_events(db,tg.guarantee_projects(db,Project),year,month,cache)
                 if getattr(app,'_business_deadlines_registered',False):

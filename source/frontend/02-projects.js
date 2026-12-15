@@ -35,15 +35,20 @@ function setSidebarPage(page) {
     const nextPage = Math.max(0, Number(page) || 0);
     if (sidebarServerPagination.enabled && !sidebarRemoteSearchActive) {
         void loadAllProjects({yearScope: sidebarLoadedYearScope, page: nextPage + 1, preserveBusinessCache: true});
-        const list = document.getElementById('projectList');
-        if (list) {list.scrollTop = 0;list.tabIndex = -1;list.focus({preventScroll: true});}
-        return;
+    } else {
+        sidebarPage = nextPage;
+        sidebarRenderSignature = '';
+        renderSidebar();
     }
-    sidebarPage = nextPage;
-    sidebarRenderSignature = '';
-    renderSidebar();
     const list = document.getElementById('projectList');
-    if (list) {list.scrollTop = 0;list.tabIndex = -1;list.focus({preventScroll: true});}
+    if (!list) return;
+    list.scrollTop = 0;
+    const browse = document.getElementById('sidebarBrowse');
+    if (browse?.scrollTop > 0) {
+        browse.scrollTop += list.getBoundingClientRect().top - browse.getBoundingClientRect().top;
+    }
+    list.tabIndex = -1;
+    list.focus({preventScroll: true});
 }
 
 const sidebarProjectNumberCollator = new Intl.Collator('zh-CN', {
@@ -616,9 +621,9 @@ function renderSidebar() {
             || (sidebarFilter === 'soon' && projectHasSoon(p));
         const hidden = matchesSearch && matchesFilter && matchesMethod ? '' : 'display:none';
         const checked = selectedProjectIds.has(p.id) ? 'checked' : '';
-        const manageCheckbox = sidebarManageMode ? `<input type="checkbox" class="project-select-cb" data-pid="${p.id}" ${checked} onclick="event.stopPropagation();toggleProjectSelection(${p.id})" style="margin-right:8px;cursor:pointer">` : '';
+        const manageCheckbox = sidebarManageMode ? `<input type="checkbox" class="project-select-cb" aria-label="选择项目 ${escHtml(p.number)} ${escHtml(p.name)}" data-pid="${p.id}" ${checked} onclick="event.stopPropagation();toggleProjectSelection(${p.id})" style="margin-right:8px;cursor:pointer">` : '';
         const accessibleName = [p.number, p.name, status.text].filter(Boolean).join(' · ');
-        return `<div class="sidebar-project ${active}" data-project-id="${p.id}" role="button" tabindex="0" title="${escHtml(accessibleName)}" aria-label="${escHtml(accessibleName)}" style="${hidden}" onclick="${sidebarManageMode ? `toggleProjectSelection(${p.id})` : `selectProject(${p.id})`}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+        return `<div class="sidebar-project ${active}" data-project-id="${p.id}" role="button" tabindex="0" title="${escHtml(accessibleName)}" aria-label="${escHtml(accessibleName)}" style="${hidden}" onclick="${sidebarManageMode ? `toggleProjectSelection(${p.id})` : `selectProject(${p.id}, {fromSidebar: true})`}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
             ${manageCheckbox}
             <span class="project-badge" style="background:${color}"></span>
             <div class="project-info">
@@ -950,10 +955,10 @@ function ensureProjectTabRendered(name) {
     }
 }
 
-function renderProjectDetail(project, resetTab = false) {
+function renderProjectDetail(project, resetTab = false, fromSidebar = false) {
     if (typeof captureProjectInfoDraft === 'function') captureProjectInfoDraft();
     currentProject = project;
-    switchView('project');
+    switchView('project', {fromSidebar});
     renderSidebar();
     renderProjectTopbar();
     invalidateProjectTabRenders();
@@ -962,7 +967,7 @@ function renderProjectDetail(project, resetTab = false) {
 }
 
 // ── Select Project (缓存先显示，后台刷新) ──
-async function selectProject(pid, {preserveViewOnFailure=false} = {}) {
+async function selectProject(pid, {preserveViewOnFailure=false, fromSidebar=false} = {}) {
     document.getElementById('projectLoadError')?.remove();
     if (document.getElementById('docPreviewOverlay')?.classList.contains('open')
             && typeof closeDocPreview === 'function') {
@@ -978,7 +983,7 @@ async function selectProject(pid, {preserveViewOnFailure=false} = {}) {
     let dismissLoading = null;
 
     if (cached) {
-        renderProjectDetail(cached, true);
+        renderProjectDetail(cached, true, fromSidebar);
     } else if (!currentProject) {
         showViewLoading('boardContent');
         showViewLoading('timelineContent');
@@ -998,7 +1003,7 @@ async function selectProject(pid, {preserveViewOnFailure=false} = {}) {
             || navigationVersion !== projectNavigationVersion
             || editVersion !== projectEditVersion
             || (cached && isEditingApplicationForm())) return false;
-        renderProjectDetail(result.project, !cached);
+        renderProjectDetail(result.project, !cached, fromSidebar && !cached);
         return Number(currentProject?.id) === key;
     } catch (error) {
         if (selectionVersion !== projectSelectionVersion
@@ -1217,13 +1222,13 @@ function renderBoard() {
             const dateStr = isSkipped ? '<span data-ui-icon="⚠️"></span> 不适用' : (s.completed_date ? stageDateTimeText(s.completed_at || s.completed_date) : (plannedDate(s) ? '计划:'+stageDateTimeText(s.planned_at) : '未设置计划时间'));
 
             // ── 批量模式复选框（仅待办阶段显示）──
-            let checkbox = '';
-            if (!s.completed && !s.skipped) {
-                checkbox = `<input type="checkbox" class="batch-cb" data-key="${escHtml(s.key)}" onclick="event.stopPropagation()" style="margin-right:6px;cursor:pointer;display:none">`;
-            }
-
             const definition = projectStageDefinition(s, p);
             const displayName = definition.name;
+            let checkbox = '';
+            if (!s.completed && !s.skipped) {
+                checkbox = `<input type="checkbox" class="batch-cb" aria-label="选择阶段 ${escHtml(displayName)}" data-key="${escHtml(s.key)}" onclick="event.stopPropagation()" style="margin-right:6px;cursor:pointer;display:none">`;
+            }
+
             const keyToken = stageKeyToken(s.key);
             return `<div class="${cls}" data-stage-key="${escHtml(s.key)}" onclick="openStageSlide(stageKeyFromToken('${keyToken}'))">
                 ${checkbox}
@@ -1772,7 +1777,7 @@ function renderTimeline() {
         html += `<div class="timeline-node ${challengeCls}">
             <div class="${dotCls}"><span data-ui-icon="${escHtml(definition.icon)}"></span></div>
             <div class="timeline-content" onclick="openStageSlide(stageKeyFromToken('${stageKeyToken(s.key)}'))">
-                <h4>${escHtml(displayName)}${isSkipped ? ' <span style="font-size:11px;color:var(--text3)">(不适用)</span>' : ''}</h4>
+                <h4><button type="button" class="card-open-action" onclick="event.stopPropagation();openStageSlide(stageKeyFromToken('${stageKeyToken(s.key)}'))">${escHtml(displayName)}</button>${isSkipped ? ' <span style="font-size:11px;color:var(--text3)">(不适用)</span>' : ''}</h4>
                 <div class="tl-status ${statusCls}">${statusText}</div>
                 ${s.notes ? `<div class="tl-notes">${escHtml(s.notes)}</div>` : ''}
                 ${challengeRow}

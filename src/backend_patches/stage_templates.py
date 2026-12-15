@@ -452,28 +452,41 @@ def enrich_stage_locations(connection, sql_text, project_id, payload, *, prefetc
     return payload
 
 
-def calendar_opening_locations(connection, sql_text, year: int, month: int) -> dict[tuple[int, str], str]:
-    """Read this month's venues, including stages backed by the legacy ORM."""
+def calendar_stage_metadata(connection, sql_text, year: int, month: int) -> dict[tuple[int, str], dict]:
+    """Read the month's project-specific stage snapshots, including legacy ORM rows."""
     if __package__:
         from . import schema_models
     else:
         import schema_models
 
     columns = schema_models.table_columns(connection, "stages", sql_text)
-    if "opening_location" not in columns:
+    if not {"project_id", "stage_key", "planned_datetime"}.issubset(columns):
         return {}
-    modules = "modules_json" if "modules_json" in columns else "NULL AS modules_json"
+    fields = ["project_id", "stage_key"]
+    fields.extend(field for field in ("stage_name", "modules_json", "opening_location", "template_removed")
+                  if field in columns)
     rows = _mapping_rows(_execute(connection, sql_text,
-        f"SELECT project_id, stage_key, opening_location, {modules} FROM stages "
-        "WHERE planned_datetime GLOB :month AND opening_location <> ''",
+        f"SELECT {', '.join(fields)} FROM stages WHERE planned_datetime GLOB :month",
         {"month": f"{year:04d}-{month:02d}-*"}))
     result = {}
     for row in rows:
         key = row["stage_key"]
-        venue = row["opening_location"].strip()
-        if venue and "bid_opening" in _snapshot_modules(row["modules_json"], legacy_modules_for_stage(key)):
-            result[(row["project_id"], key)] = venue
+        modules = _snapshot_modules(row.get("modules_json"), legacy_modules_for_stage(key))
+        metadata = {"is_opening": "bid_opening" in modules}
+        if row.get("stage_name"):
+            metadata["stage_name"] = row["stage_name"]
+        if row.get("template_removed"):
+            metadata["template_removed"] = True
+        venue = (row.get("opening_location") or "").strip()
+        if metadata["is_opening"] and venue:
+            metadata["opening_location"] = venue
+        result[(row["project_id"], key)] = metadata
     return result
+
+
+def calendar_opening_locations(connection, sql_text, year: int, month: int) -> dict[tuple[int, str], str]:
+    rows = calendar_stage_metadata(connection, sql_text, year, month)
+    return {key: row["opening_location"] for key, row in rows.items() if "opening_location" in row}
 
 
 def _stored_snapshot_modules(modules: Iterable[str] | None) -> list[str]:

@@ -109,6 +109,8 @@ CONTROLLED_MODULE_SIGNATURES = {
     "local_files_windows": "local-files-windows-v1",
     "local_files_index": "local-files-index-v1",
     "electronic_tender": "electronic-tender-v1",
+    "engineering_tender": "engineering-tender-v1",
+    "engineering_review_export": "engineering-review-export-v1",
     "special_results": "special-results-v1",
     "special_result_files": "special-result-files-v1",
     "schema_models": "schema-models-v1",
@@ -857,7 +859,7 @@ def compile_patches(
     existing_entries = dict(pyz_toc)
     module_replacements = {
         **{name: compile_source_module(Path(__file__).resolve().parents[1] / 'src/backend_patches' / (name + '.py'))
-           for name in ('media_engine', 'media_preview', 'backup_settings', 'account_permissions', 'local_project_files', 'local_files_windows', 'local_files_index', 'electronic_tender', 'special_results', 'special_result_files', 'recycle_bin', 'project_listing', 'notification_channels')},
+           for name in ('media_engine', 'media_preview', 'backup_settings', 'account_permissions', 'local_project_files', 'local_files_windows', 'local_files_index', 'electronic_tender', 'engineering_tender', 'engineering_review_export', 'special_results', 'special_result_files', 'recycle_bin', 'project_listing', 'notification_channels')},
         "software_updates": compile_software_updates(Path(__file__).resolve().parents[1] / "src/backend_patches/software_updates.py"),
         **{name: compile_source_module(Path(__file__).resolve().parents[1] / "src" / "backend_patches" / (name+".py"))
            for name in ('procurement_catalog','procurement_presets','procurement_api','supplier_quantity','project_workflow_editor','business_input_validation','project_record_versions','no_deposit_workflow','schema_models','runtime_context','project_event_reminders','scheduled_digest_backup','stage_auto_completion','system_settings_service','project_xlsx_export','auth_decorators','registration_routes','project_crud_routes','business_registry_routes','attachment_lifecycle_routes','stats_calendar_log_routes','upload_limit_settings','desktop_host_service','open_data_security','public_licensing')},
@@ -1010,7 +1012,7 @@ def verify_patches(
     data_recovery_count = toc_names.count("data_recovery")
     data_security_count = toc_names.count("data_security")
     customer_count = toc_names.count("customer_management")
-    for media_name in ('media_engine', 'media_preview', 'backup_settings', 'account_permissions', 'local_project_files', 'local_files_windows', 'local_files_index', 'electronic_tender', 'special_results', 'special_result_files', 'recycle_bin', 'project_listing', 'notification_channels', 'schema_models', 'runtime_context', 'project_event_reminders', 'scheduled_digest_backup', 'stage_auto_completion', 'system_settings_service', 'project_xlsx_export', 'auth_decorators', 'registration_routes', 'project_crud_routes', 'business_registry_routes', 'attachment_lifecycle_routes', 'stats_calendar_log_routes', 'upload_limit_settings', 'desktop_host_service', 'open_data_security', 'public_licensing'):
+    for media_name in ('media_engine', 'media_preview', 'backup_settings', 'account_permissions', 'local_project_files', 'local_files_windows', 'local_files_index', 'electronic_tender', 'engineering_tender', 'engineering_review_export', 'special_results', 'special_result_files', 'recycle_bin', 'project_listing', 'notification_channels', 'schema_models', 'runtime_context', 'project_event_reminders', 'scheduled_digest_backup', 'stage_auto_completion', 'system_settings_service', 'project_xlsx_export', 'auth_decorators', 'registration_routes', 'project_crud_routes', 'business_registry_routes', 'attachment_lifecycle_routes', 'stats_calendar_log_routes', 'upload_limit_settings', 'desktop_host_service', 'open_data_security', 'public_licensing'):
         if toc_names.count(media_name) != 1:
             raise ValueError('module patch verification failed: ' + media_name)
     if (
@@ -1053,7 +1055,7 @@ def verify_patches(
             f"customer_module={bool(customer_count)}"
         )
     for module_name in (
-        "device_admission", "device_keyring", "device_access_page", "http_security", "data_recovery", "media_engine", "media_preview", "backup_settings", "account_permissions", "local_project_files", "local_files_windows", "local_files_index", "electronic_tender", "special_results", "special_result_files", "recycle_bin", "project_listing", "notification_channels", "schema_models", "runtime_context", "project_event_reminders", "scheduled_digest_backup", "stage_auto_completion", "system_settings_service", "project_xlsx_export", "auth_decorators", "registration_routes", "project_crud_routes", "business_registry_routes", "attachment_lifecycle_routes", "stats_calendar_log_routes", "upload_limit_settings", "desktop_host_service", "open_data_security", "public_licensing"
+        "device_admission", "device_keyring", "device_access_page", "http_security", "data_recovery", "media_engine", "media_preview", "backup_settings", "account_permissions", "local_project_files", "local_files_windows", "local_files_index", "electronic_tender", "engineering_tender", "engineering_review_export", "special_results", "special_result_files", "recycle_bin", "project_listing", "notification_channels", "schema_models", "runtime_context", "project_event_reminders", "scheduled_digest_backup", "stage_auto_completion", "system_settings_service", "project_xlsx_export", "auth_decorators", "registration_routes", "project_crud_routes", "business_registry_routes", "attachment_lifecycle_routes", "stats_calendar_log_routes", "upload_limit_settings", "desktop_host_service", "open_data_security", "public_licensing"
     ):
         module_root = marshal.loads(_pyz_entry(pyz_raw, toc, module_name))
         if not _is_controlled_module(

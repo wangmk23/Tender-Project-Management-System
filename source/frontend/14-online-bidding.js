@@ -7,7 +7,7 @@ const ONLINE_BIDDING_STEPS = [
     ['registration_end', '报名与审核', '👥', ['registration'], 'roster_locked', '逐家审核报名资料；报名截止后确认最终参竞名单'],
     ['online_quotation', '一次报价竞价', '⏳', [], 'verified', '外部平台一次报价，最低价成交；全部报完或到截止时间结束，需核对平台结果'],
     ['result_announced', '成交结果公示', '🏆', ['result_publication'], 'publication_done', '核对最低价供应商后在平台公示，登记公示凭证'],
-    ['online_fee_notice', '服务费与成交通知书', '💰', ['service_fee', 'winning_notice'], 'notice_delivered', '先确认服务费到账，再签发、送达成交通知书'],
+    ['online_fee_notice', '服务费与成交通知书', '💰', ['service_fee', 'winning_notice'], 'notice_delivered', '公示确认后可完成本阶段，到账和通知书资料可后补'],
     ['archived', '资料归档', '📦', ['archive'], 'archive_checked', '核对文件、协议、公告、审核资料、报价、公示、收费和通知书后归档'],
 ];
 
@@ -35,6 +35,11 @@ function discardOnlineBiddingDraft() {
     if(!host?.onlineState || host.onlineSaving)return;
     onlineBiddingDrafts.delete(`${host.dataset.projectId}:${host.dataset.stageKey}`);
     openStageSlide(host.dataset.stageKey);
+}
+
+function isCombinedOnlineFeeNotice(stage) {
+    return stage.key === 'online_fee_notice' ||
+        (stage.modules?.includes('service_fee') && stage.modules.includes('winning_notice'));
 }
 
 function onlineBiddingStageKind(stage, project) {
@@ -77,11 +82,17 @@ function onlineBiddingNoticeIssues(project) {
     return issues;
 }
 
-function onlineBiddingFeeStatusHtml(data,project,key) {
+function onlineBiddingFeeStatusHtml(data,project,key,combined=false) {
     const noticeIssues=onlineBiddingNoticeIssues(project);
     const feeConfirmed=!!(data.fee_received && data.fee_date && data.fee_reference);
-    const noticeStatus=!(project.notice_deliveries || []).length?'未登记':noticeIssues.length?'资料待补齐':data.notice_delivered?'已确认':'已登记，待完成阶段确认';
-    return `<section class="online-fee-progress" aria-label="收费与通知书办理状态"><h3>办理核对</h3><dl><div><dt>成交结果公示</dt><dd>${data.publication_done?'已确认':'待确认'}</dd></div><div><dt>服务费到账</dt><dd>${feeConfirmed?'已确认':'待确认'}</dd></div>${key==='service_fee'?'':`<div><dt>成交通知书</dt><dd>${noticeStatus}</dd></div>`}</dl><p role="status">${!feeConfirmed?'填写实际到账日期和凭证后，点击下方“保存并确认到账”。':key==='service_fee'?'到账信息已保存，可确认完成收费阶段。':noticeIssues.length?escHtml(noticeIssues.join('；')):'到账和通知书资料已齐备，可将阶段设为已完成后保存。'}</p></section>`;
+    const noticeStatus=!(project.notice_deliveries || []).length?'未登记':noticeIssues.length?'资料待补齐':data.notice_delivered?'已确认':combined?'已登记':'已登记，待完成阶段确认';
+    const feeOnlyStage=key==='service_fee' && !combined;
+    let guidance;
+    if (combined) guidance='成交结果公示确认后，可手动完成本阶段并继续归档。到账和通知书资料可后补。';
+    else if (!feeConfirmed) guidance='填写实际到账日期和凭证后，点击下方“保存并确认到账”。';
+    else if (feeOnlyStage) guidance='到账信息已保存，可确认完成收费阶段。';
+    else guidance=noticeIssues.length?noticeIssues.join('；'):'到账和通知书资料已齐备，可将阶段设为已完成后保存。';
+    return `<section class="online-fee-progress" aria-label="收费与通知书办理状态"><h3>办理核对</h3><dl><div><dt>成交结果公示</dt><dd>${data.publication_done?'已确认':'待确认'}</dd></div><div><dt>服务费到账</dt><dd>${feeConfirmed?'已确认':'待确认'}</dd></div>${feeOnlyStage?'':`<div><dt>成交通知书</dt><dd>${noticeStatus}</dd></div>`}</dl><p role="status">${escHtml(guidance)}</p></section>`;
 }
 
 function focusOnlineBiddingNotices() {
@@ -113,7 +124,8 @@ async function loadOnlineBiddingInline(stage,project) {
     try {
         const saved=await api('GET',`/api/projects/${pid}/online-bidding`);
         if(!host.isConnected || currentProject?.id!==pid || editingStageKey!==key)return;
-        host.onlineState={saved,project,key,kind};
+        const combined=kind==='fee' && isCombinedOnlineFeeNotice(stage);
+        host.onlineState={saved,project,key,kind,combined};
         const d=saved.data || {};
         const field=(name,label,type='text')=>`<div class="form-group"><label for="ob_${name}">${label}</label><input id="ob_${name}" data-ob-field="${name}" type="${type}" ${type==='datetime-local'?'step="1"':''} maxlength="2000" value="${escHtml(d[name] || '')}"></div>`;
         const card=(title,body)=>`<section class="stage-business-card"><h3>${title}</h3>${body}</section>`;
@@ -138,7 +150,13 @@ async function loadOnlineBiddingInline(stage,project) {
                 return `<fieldset data-ob-resolution="${lot.lot_id==null?'':Number(lot.lot_id)}"><legend>并列最低价：按平台结果处理</legend><label>平台确定的供应商<select data-ob-resolution-winner><option value="">待处理</option>${lot.quotes.filter(q=>q.amount===lot.amount).map(q=>`<option value="${q.registration_id}" ${r.registration_id===q.registration_id?'selected':''}>${escHtml(q.company_name)}</option>`).join('')}</select></label><label>处理依据<input data-ob-resolution-note value="${escHtml(r.note || '')}"></label></fieldset>`;
             }).join('');
         }
-        if(kind==='fee')html=`<div data-ob-fee-status>${onlineBiddingFeeStatusHtml(d,project,key)}</div>`+field('fee_date','实际到账日期','date')+field('fee_reference','到账凭证（编号或附件名称）')+`<div class="online-fee-actions"><button type="button" class="btn btn-primary" data-ob-confirm-fee data-account-permission="edit_projects" onclick="saveOnlineBiddingFee()">保存并确认到账</button>${key==='service_fee'?'':'<button type="button" class="btn btn-secondary" onclick="focusOnlineBiddingNotices()">查看／登记通知书</button>'}</div><p>先保存到账信息，再到下方通知书记录登记领取／寄出日期。两项齐备后，将本阶段设为已完成并保存。发票和金额仍在原收费记录中管理。</p>`;
+        if(kind==='fee') {
+            const noticeButton=combined || key!=='service_fee' ? '<button type="button" class="btn btn-secondary" onclick="focusOnlineBiddingNotices()">查看／登记通知书</button>' : '';
+            html=`<div data-ob-fee-status>${onlineBiddingFeeStatusHtml(d,project,key,combined)}</div>`
+                +field('fee_date','实际到账日期','date')+field('fee_reference','到账凭证（编号或附件名称）')
+                +`<div class="online-fee-actions"><button type="button" class="btn btn-primary" data-ob-confirm-fee data-account-permission="edit_projects" onclick="saveOnlineBiddingFee()">保存并确认到账</button>${noticeButton}</div>`
+                +'<p>确认或更正到账信息时，请填写实际到账日期和凭证，再点“保存并确认到账”。发票和金额在收费记录中管理。</p>';
+        }
         if(kind==='notice')html=`<div data-ob-fee-status>${onlineBiddingFeeStatusHtml(d,project,key)}</div><p>按下方通知书记录登记签发与送达，填写领取／寄出日期，收件供应商与成交结果保持一致。</p>`;
         if(saved.stale)html='<p role="alert">报名或采购包已变更，请重新核对报价结果。</p>'+html;
         if((d.verified && ['registration','quotation','publication'].includes(kind)) || kind==='quotation' && (project.bid_results || []).length)html+=field('correction_reason','更正已核对资料时填写原因');
@@ -185,8 +203,23 @@ function showOnlineBiddingSaveError(host,message,field) {
 }
 
 function readOnlineBiddingData(host,stageData,{draft=false,feeOnly=false}={}) {
-    const {saved,project,key,kind}=host.onlineState;
+    const {saved,project,key,kind,combined}=host.onlineState;
     const data=JSON.parse(JSON.stringify(saved.data || {}));
+    if (combined && !feeOnly) {
+        // A stage save may persist a draft. Only the explicit receipt action confirms or edits a receipt.
+        if (!data.fee_received) {
+            for (const name of ['fee_date','fee_reference']) {
+                const value=host.querySelector(`[data-ob-field="${name}"]`).value.trim();
+                if (value !== (data[name] || '')) data[name]=value;
+            }
+        }
+        if (data.fee_received && data.publication_done && !onlineBiddingNoticeIssues(project).length) {
+            data.notice_date=project.notice_deliveries.map(notice=>notice.pickup_date).sort().pop();
+            data.notice_reference=data.notice_reference || '已关联原通知书领取/送达记录';
+            data.notice_delivered=true;
+        }
+        return {data,reason:''};
+    }
     // Archiving uses the existing stage and checklist, not a second ledger flag.
     if(!feeOnly)data.archive_checked=false;
     const reason=host.querySelector('[data-ob-field="correction_reason"]')?.value.trim() || '';
@@ -223,8 +256,14 @@ async function saveOnlineBiddingInline(stageData,options={}) {
     if(host.onlineSaving)throw new Error('正在保存，请稍候');
     const {saved,project,key,kind}=state;
     if(currentProject?.id!==project.id || editingStageKey!==key)throw new Error('项目已切换，请重新打开阶段');
+    if(state.combined && stageData.completed && !stageData.skipped && !options.feeOnly && !saved.data?.publication_done) {
+        const message='请先在“成交结果公示”阶段确认公示';
+        captureOnlineBiddingDraft(host);
+        showOnlineBiddingSaveError(host,message);
+        throw new Error(message);
+    }
     const {data,reason}=readOnlineBiddingData(host,stageData,options);
-    if(['fee','notice'].includes(kind) && key!=='service_fee' && data.notice_delivered && !options.feeOnly) {
+    if(!state.combined && ['fee','notice'].includes(kind) && key!=='service_fee' && data.notice_delivered && !options.feeOnly) {
         const issues=[...(!data.fee_received?['请先保存并确认服务费到账']:[]),...onlineBiddingNoticeIssues(project)];
         if(issues.length) {
             captureOnlineBiddingDraft(host);
@@ -259,7 +298,7 @@ async function saveOnlineBiddingInline(stageData,options={}) {
         const response=await api('PUT',`/api/projects/${project.id}/online-bidding`,{revision:saved.revision,data,reason:reason || `阶段 ${key} 保存业务资料`,stage_key:key});
         state.saved=response;
         const status=host.querySelector('[data-ob-fee-status]');
-        if(status)status.innerHTML=onlineBiddingFeeStatusHtml(response.data || {},project,key);
+        if(status)status.innerHTML=onlineBiddingFeeStatusHtml(response.data || {},project,key,state.combined);
         host.querySelector('[data-ob-save-error]')?.remove();
         onlineBiddingDrafts.delete(`${project.id}:${key}`);
     }catch(error){

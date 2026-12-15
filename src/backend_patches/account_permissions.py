@@ -99,6 +99,8 @@ def required_capabilities(method, path, args):
         if path.startswith('/api/settings') and not write and not path.startswith('/api/settings/backup'):
             return ()
         return ('admin',)
+    if re.fullmatch(r'/api/projects/\d+/engineering-lots/\d+/export', path) and method in ('GET', 'HEAD', 'POST'):
+        return ('export_data',)
     if path == '/api/export' or path.startswith('/api/export/') or path in (
             '/api/import/templates', '/api/holiday-calendar/template', '/api/holiday-calendar/export'):
         return ('export_data',)
@@ -139,7 +141,7 @@ def required_capabilities(method, path, args):
         return ('edit_projects',)
     if re.match(r'/api/projects/\d+/(?:lots|registrations|bid-results|complaints|stages|stage-checklist|'
                 r'clarifications|archive-catalog|notice-deliveries|archive-deliveries|service-fee-invoices|'
-                r'special-results|electronic-tender|online-bidding|tender-guarantee|deadline-settings|deadlines|workflow|supplier-quantity)(?:/|$)', path):
+                r'special-results|engineering-lots|electronic-tender|online-bidding|tender-guarantee|deadline-settings|deadlines|workflow|supplier-quantity)(?:/|$)', path):
         return ('edit_projects',)
     return ('admin',)
 

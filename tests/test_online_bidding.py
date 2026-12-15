@@ -217,6 +217,42 @@ class OnlineBiddingApiTests(unittest.TestCase):
         batch = self.client.post('/api/batch/advance-stage', json={'project_ids':[1]}, headers=self.headers)
         self.assertEqual(batch.status_code, 400)
 
+    def test_published_auction_can_complete_combined_fee_notice_and_archive_without_receipts(self):
+        from types import SimpleNamespace as Row
+        self.login()
+        self.enroll()
+        self.Project.registrations = [Row(id=1, company_name='甲', lot_id=None)]
+        self.Project.bid_results = [Row(lot_id=None, winning_supplier='甲', winning_amount='10.00')]
+        self.Project.notice_deliveries = []
+        stages = [Row(stage_key=key, modules_json=modules, completed=False) for key, modules in (
+            ('online_fee_notice', ['service_fee', 'winning_notice']), ('archived', ['archive']))]
+        self.Project.stages = stages
+        ledger_path = '/api/projects/1/online-bidding'
+        data = dict(registration_end='2026-09-01T08:00', roster_locked=True, verified=True,
+                    start_at='2026-09-01T09:00', end_at='2026-09-01T12:00', ended_at='2026-09-01T10:00',
+                    end_reason='all_quoted', evidence='测试凭证', records=[dict(registration_id=1, review='approved',
+                    amount='10.00', quoted_at='2026-09-01T10:00')])
+        def complete(key):
+            return self.client.put('/api/projects/1/stages/' + key, json={'completed':True}, headers=self.headers)
+        saved = self.client.put(ledger_path, json=dict(revision=0, data=data), headers=self.headers)
+        self.assertEqual(saved.status_code, 200, saved.json)
+        for stage in stages:
+            self.assertIn('公示', complete(stage.stage_key).json['error'])
+        data.update(publication_done=True, publication_date='2026-09-01', publication_url='https://example.test/result')
+        published = self.client.put(ledger_path, json=dict(revision=1, data=data, reason='公示'), headers=self.headers)
+        self.assertEqual(published.status_code, 200, published.json)
+        for key in ('online_fee_notice','custom_fee_notice'):
+            stages[0].stage_key = key
+            for stage in stages:
+                result = complete(stage.stage_key)
+                self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(self.client.get(ledger_path).json['revision'], published.json['revision'])
+        self.assertFalse(published.json['data']['fee_received'])
+        self.assertFalse(published.json['data']['notice_delivered'])
+        stages[0].stage_key, stages[0].modules_json = 'service_fee', ['service_fee']
+        self.assertEqual(complete('service_fee').status_code, 400)
+        self.assertEqual(complete('archived').status_code, 400)
+
     def test_stale_registration_and_wrong_notice_rejected(self):
         self.enroll()
         from types import SimpleNamespace

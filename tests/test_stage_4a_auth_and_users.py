@@ -22,14 +22,15 @@ from src.backend_patches import (
     data_safety,
     runtime_context,
 )
+from tests.validation_fixtures import legacy_baseline
 from tools import build_candidate, compile_module_patches
 
 
-BASELINE_EXE = Path(os.environ.get("PM_TEST_LEGACY_BASELINE_EXE", ""))
+BASELINE_EXE = legacy_baseline()
 
 
 def _load_core_4a_code_objects() -> dict[str, types.CodeType]:
-    if not BASELINE_EXE.is_file():
+    if BASELINE_EXE is None or not BASELINE_EXE.is_file():
         return {}
     reader = build_candidate.CArchiveReader(BASELINE_EXE)
     pyz_raw = reader.extract("PYZ.pyz")

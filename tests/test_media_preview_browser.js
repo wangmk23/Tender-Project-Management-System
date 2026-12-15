@@ -313,7 +313,13 @@ test('the complete manifest keeps media controls, custom icons and project-switc
         });
         try {
             await page.goto(origin+'/complete',{waitUntil:'networkidle'});
-            await page.evaluate(async()=>{await selectProject(1);switchProjectTab('attachments');});
+            if (width <= 768) {
+                await page.locator('[data-m-action="project"][data-key="1"]').click();
+                await page.getByRole('button',{name:'打开完整工作区',exact:true}).click();
+                await page.locator('#project-tab-attachments').click();
+            } else {
+                await page.evaluate(async()=>{await selectProject(1);switchProjectTab('attachments');});
+            }
             await page.getByRole('button',{name:'预览音频',exact:true}).click();
             await page.waitForSelector('audio-skin media-play-button');
             assert.equal(await page.locator('.doc-pt-right .pm-icon').count(),3);

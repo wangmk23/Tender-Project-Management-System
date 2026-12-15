@@ -31,6 +31,8 @@ test('full application sidebar, navigation, dialogs and command palette support 
             return route.fulfill({contentType:'text/html',body:html});
         });
         await page.goto('http://127.0.0.1:59996/',{waitUntil:'networkidle'});
+        await page.getByRole('button',{name:'更多',exact:true}).press('Enter');
+        await page.getByRole('button',{name:'总览看板',exact:true}).press('Enter');
         const sidebar=page.locator('#sidebar');const toggle=page.locator('#hamburger');
         assert.equal(await sidebar.evaluate(el=>el.inert),true,'closed offscreen navigation cannot receive Tab');
         await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'true');
@@ -38,7 +40,10 @@ test('full application sidebar, navigation, dialogs and command palette support 
         await page.keyboard.press('Escape');assert.equal(await toggle.getAttribute('aria-expanded'),'false');
         assert.equal(await toggle.evaluate(el=>el===document.activeElement),true);
         await toggle.click();
-        await page.locator('[data-view="procure"]').click();
+        const views = page.getByRole('button', {name:'看板导航', exact:true});
+        await views.press('Enter');
+        assert.equal(await views.getAttribute('aria-expanded'), 'true');
+        await page.locator('[data-view="procure"]').press('Enter');
         assert.equal(await page.locator('[data-view="procure"]').getAttribute('aria-current'),'page');
         assert.equal(await page.locator('#view-procure h1').evaluate(el=>el===document.activeElement),true);
         await page.evaluate(()=>{const el=document.createElement('input');el.id='reviewEdit';document.querySelector('#view-procure').append(el);el.focus();switchView('procure',{load:false});});

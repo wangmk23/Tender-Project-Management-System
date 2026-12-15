@@ -126,6 +126,22 @@
       "marker": "// ── 侧栏项目状态筛选"
     },
     {
+      "file": "30-mobile-project-data.js",
+      "marker": "// ── 手机端项目与日程查询 ──"
+    },
+    {
+      "file": "31-mobile-project-views.js",
+      "marker": "// Read-only phone views share project, workflow and calendar descriptions with the workspace."
+    },
+    {
+      "file": "32-mobile-workspace.js",
+      "marker": "// ── 手机端项目查询与逐级返回"
+    },
+    {
+      "file": "33-engineering-lots.js",
+      "marker": "// ── 工程招标标段登记与评审表"
+    },
+    {
       "file": "08-bootstrap.js",
       "marker": "// ── Init (带全局Loading) ──"
     }
@@ -181,6 +197,12 @@
     },
     {
       "file": "src/project_manager/static/css/workspace-fields.css"
+    },
+    {
+      "file": "src/project_manager/static/css/mobile-workspace.css"
+    },
+    {
+      "file": "src/project_manager/static/css/engineering-lots.css"
     }
   ]
 }

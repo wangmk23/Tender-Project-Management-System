@@ -8,15 +8,38 @@ THEME_MARKER = "login-theme-bootstrap"
 
 THEME_BOOTSTRAP = f"""<script id=\"{THEME_MARKER}\">
 (() => {{
-  const allowedThemes = ['default', 'blue', 'green', 'dark'];
+  const allowedThemes = ['default', 'blue', 'green', 'dark', 'enterprise', 'cobalt', 'teal', 'obsidian'];
   let theme = 'default';
   try {{
-    const savedTheme = localStorage.getItem('pm_theme');
-    if (allowedThemes.includes(savedTheme)) theme = savedTheme;
+    const savedTheme = localStorage.getItem('pm_device_theme_v1') || localStorage.getItem('pm_theme');
+    if (savedTheme === 'auto') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default';
+    else if (allowedThemes.includes(savedTheme)) theme = savedTheme;
   }} catch (_) {{}}
   document.documentElement.dataset.theme = theme;
 }})();
 </script>
+"""
+
+WORKSPACE_LOGIN_TOKENS = """
+:root[data-theme="cobalt"] {
+  --login-page-bg:#f3f6fc; --login-card-border:#d6deeb; --login-text:#172b47; --login-muted:#53657d;
+  --login-label:#304a6b; --login-field-border:#b8c6dc; --login-placeholder:#53657d;
+  --login-primary:#2459cc; --login-primary-hover:#1b47ae; --login-focus:rgba(36,89,204,.24);
+}
+:root[data-theme="teal"] {
+  --login-page-bg:#f2f6f4; --login-card-border:#cbdcd5; --login-text:#193a34; --login-muted:#50665f;
+  --login-label:#34574e; --login-field-border:#adc6ba; --login-placeholder:#50665f;
+  --login-primary:#146c62; --login-primary-hover:#10564f; --login-focus:rgba(20,108,98,.24);
+}
+:root[data-theme="obsidian"] {
+  color-scheme:dark; --login-page-bg:#15181e; --login-card-bg:#20242c; --login-card-border:#424b58;
+  --login-text:#ecf0f5; --login-muted:#a7b2c2; --login-label:#d1d9e5; --login-field-bg:#191d24;
+  --login-field-text:#ecf0f5; --login-field-border:#556170; --login-placeholder:#a7b2c2;
+  --login-primary:#9ab9ff; --login-primary-hover:#b5ccff; --login-primary-text:#152239;
+  --login-focus:rgba(154,185,255,.28); --login-shadow:0 16px 46px rgba(0,0,0,.28);
+}
+:root[data-theme="obsidian"] .btn-login { color:var(--login-primary-text); }
+:root[data-theme="obsidian"] .error { color:#ffc5bc; background:#3b2427; border-color:#794951; }
 """
 
 THEME_TOKENS = """
@@ -31,6 +54,7 @@ THEME_TOKENS = """
 }
 :root[data-theme="blue"] { --login-page-bg:#eef5ff; --login-primary:#1677ff; --login-primary-hover:#0958d9; --login-focus:rgba(22,119,255,.16); }
 :root[data-theme="green"] { --login-page-bg:#f0f7f3; --login-primary:#168a5b; --login-primary-hover:#0f7048; --login-focus:rgba(22,138,91,.16); }
+:root[data-theme="enterprise"] { --login-page-bg:#f3f6fb; --login-primary:#2856c5; --login-primary-hover:#1e429e; --login-focus:rgba(40,86,197,.22); --login-card-border:#dce3ee; --login-muted:#54647b; }
 :root[data-theme="dark"] {
   color-scheme:dark; --login-page-bg:#0f1726; --login-card-bg:#172135; --login-text:#f3f6fb;
   --login-muted:#94a3b8; --login-label:#cbd5e1; --login-field-bg:#202c42;
@@ -39,7 +63,7 @@ THEME_TOKENS = """
   --login-focus:rgba(96,165,250,.20); --login-card-border:rgba(255,255,255,.09);
   --login-shadow:0 22px 60px rgba(0,0,0,.32),0 2px 8px rgba(0,0,0,.20);
 }
-"""
+""" + WORKSPACE_LOGIN_TOKENS
 
 
 def patch_workspace_template(html: str) -> str:
@@ -52,7 +76,12 @@ def patch_workspace_template(html: str) -> str:
 def patch_login_template(html: str) -> str:
     """Make the standalone login page inherit the saved application theme."""
     if THEME_MARKER in html:
-        return html
+        if ':root[data-theme="obsidian"]' in html:
+            return html
+        # Upgrade an already-patched older login when the caller supplies no source template.
+        html = re.sub(r'<script id="login-theme-bootstrap">.*?</script>',
+                      lambda _: THEME_BOOTSTRAP.rstrip(), html, count=1, flags=re.DOTALL)
+        return html.replace('</style>', WORKSPACE_LOGIN_TOKENS + '</style>', 1)
     html = html.replace('<style>', f'<style>{THEME_TOKENS}', 1)
     replacements = {
         'background:#f6f8fb;': 'background:var(--login-page-bg);',

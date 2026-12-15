@@ -347,6 +347,38 @@ function commandUrgencyLabel(item) {
     return `计划 ${commandDisplayPlan(item.plannedAt)}`;
 }
 
+function commandUsesWorkspaceTheme(theme = globalThis.document?.documentElement?.dataset?.theme) {
+    return ['enterprise', 'cobalt', 'teal', 'obsidian'].includes(theme);
+}
+
+function enterpriseProjectLink(id, name, number, stageKey) {
+    const stage = stageKey !== undefined;
+    return `<button type="button" class="enterprise-project-link" data-command-action="${stage ? 'open-project-stage' : 'select-project'}" data-project-id="${escHtml(String(id ?? ''))}"${stage ? ` data-stage-key="${escHtml(String(stageKey ?? ''))}"` : ''}>${escHtml(name || number || '未命名项目')}</button><small>${escHtml(number || '—')}</small>`;
+}
+
+function renderEnterpriseTasks(items) {
+    if (!items.length) return '<div class="command-empty">当前条件下暂无待办节点</div>';
+    const rows = items.map(item => {
+        const label = item.urgency === 'later' ? '待办理'
+            : item.urgency === 'overdue' && item.days === 0 ? '今日已逾期' : commandUrgencyLabel(item);
+        return `<tr><td>${enterpriseProjectLink(item.projectId, item.projectName, item.projectNumber, item.stageKey || '')}</td>
+            <td>${escHtml(item.stageName || '待处理阶段')}${item.responsiblePerson ? `<small>${escHtml(item.responsiblePerson)}</small>` : ''}</td>
+            <td><time datetime="${escHtml(String(item.plannedAt).replace(' ', 'T'))}">${escHtml(commandDisplayPlan(item.plannedAt))}</time></td>
+            <td><span class="enterprise-status urgency-${escHtml(item.urgency)}">${escHtml(label)}</span></td></tr>`;
+    }).join('');
+    return `<table class="enterprise-table enterprise-tasks" aria-label="待办节点"><thead><tr><th scope="col">项目名称</th><th scope="col">待办节点</th><th scope="col">计划时间</th><th scope="col">状态</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderEnterpriseProjects(projects, total) {
+    if (!projects.length) return '<div class="command-empty">暂无进行中项目</div>';
+    const rows = projects.slice(0,5).map(project => {
+        const value = Math.max(0, Math.min(100, Number(project.progress) || 0));
+        return `<tr><td>${enterpriseProjectLink(project.id, project.name, project.number)}</td><td>${escHtml(procurementProjectLabel(project))}</td><td><span class="enterprise-progress"><progress value="${value}" max="100" aria-label="项目进度"></progress>${value}%</span></td></tr>`;
+    }).join('');
+    const more = total > Math.min(projects.length,5) ? `<button type="button" class="command-project-more" data-command-action="open-metric-list" data-metric="active">查看全部 ${total} 个项目 →</button>` : '';
+    return `<table class="enterprise-table enterprise-projects" aria-label="进行中项目"><thead><tr><th scope="col">项目名称</th><th scope="col">采购方式</th><th scope="col">进度</th></tr></thead><tbody>${rows}</tbody></table>${more}`;
+}
+
 function renderPriorityAction(item) {
     const owner = item.responsiblePerson ? `负责人：${item.responsiblePerson}` : '负责人未指定';
     const planned = commandDisplayPlan(item.plannedAt);
@@ -431,11 +463,21 @@ function renderNearestNodeCountdown(node, now = new Date()) {
         : {days: parts.days, hours: parts.hours, minutes: parts.minutes, seconds: parts.seconds};
     const showSeconds = !overdue && parts.days === 0 && /开标|竞价/.test(node.stageName || node.stageKey || '');
     const countdown = showSeconds ? `<strong class="${overdue ? 'is-overdue' : ''}" role="timer" aria-label="${escHtml(commandCountdownLabel(parts))}"><b data-countdown-unit="days">${display.days}</b><small>天</small><b data-countdown-unit="hours">${String(display.hours).padStart(2, '0')}</b><small>时</small><b data-countdown-unit="minutes">${String(display.minutes).padStart(2, '0')}</b><small>分</small><b data-countdown-unit="seconds">${String(display.seconds).padStart(2, '0')}</b><small>秒</small></strong>` : `<time class="command-node-date" datetime="${escHtml(String(node.plannedAt))}">${escHtml(commandDisplayPlan(node.plannedAt))}</time>`;
+    const enterprise = commandUsesWorkspaceTheme();
+    const plan = commandDisplayPlan(node.plannedAt);
+    const clock = plan.match(/ (\d{2}:\d{2})$/);
+    const plannedTime = enterprise
+        ? `<time class="enterprise-node-plan" datetime="${escHtml(String(node.plannedAt).replace(' ', 'T'))}"><b>${escHtml(clock ? clock[1] : plan)}</b>${clock ? `<small>${escHtml(plan.slice(0, clock.index))}</small>` : ''}</time>`
+        : '';
+    const projectName = escHtml(node.projectName || '未命名项目');
+    const name = enterprise
+        ? `<button type="button" class="command-node-name" data-command-action="open-project-stage" data-project-id="${escHtml(String(node.projectId ?? ''))}" data-stage-key="${escHtml(String(node.stageKey ?? ''))}">${projectName}</button>`
+        : `<strong class="command-node-name" title="${escHtml(node.projectName || '')}">${projectName}</strong>`;
     const overdueBadge = overdue ? '<span class="command-node-status is-overdue">已逾期</span>' : '';
     return `<div class="command-node-countdown" data-command-deadline="${escHtml(String(node.plannedAt ?? ''))}" data-command-node-project="${escHtml(String(node.projectId ?? ''))}" data-command-node-stage="${escHtml(String(node.stageKey ?? ''))}">
-        <div class="command-node-time">${countdown}${overdueBadge}</div>
+        <div class="command-node-time">${plannedTime}${!enterprise || showSeconds ? countdown : ''}${overdueBadge}</div>
         <div class="command-node-meta">
-            <strong class="command-node-name" title="${escHtml(node.projectName || '')}">${escHtml(node.projectName || '未命名项目')}</strong>
+            ${name}
             <span class="command-node-number">${escHtml(node.projectNumber || '—')}</span>
         </div>
         <span class="command-node-watermark" aria-hidden="true">${escHtml(node.stageName || '')}</span>
@@ -595,26 +637,28 @@ function renderCommandCenterDashboard(model, now = new Date()) {
     const focus = (typeof commandDashboardKeyNodes === 'function' ? commandDashboardKeyNodes(now) : collectKeyNodes(typeof allProjects !== 'undefined' ? allProjects : [], now))[0] || null;
     const totalActionsCount = Number(model.actionsTotal ?? model.actions.length);
     const totalActiveCount = Number(model.metrics?.active ?? model.activeProjects.length);
-    return `<div class="command-dashboard command-dashboard-enter command-dashboard-v22">
-        <header class="command-page-intro">
+    const enterprise = commandUsesWorkspaceTheme();
+    const secondaryActions = `<button class="btn btn-secondary" data-command-action="batch-advance">批量推进</button>
+                <button class="btn btn-secondary" data-command-action="import-projects">导入项目</button>
+                <button class="btn btn-secondary" data-command-action="export">导出项目</button>`;
+    const actions = enterprise
+        ? `<details class="project-more-menu enterprise-actions"><summary class="btn btn-secondary project-more-trigger">更多操作 <span aria-hidden="true">▾</span></summary><div class="project-more-dropdown">${secondaryActions}</div></details>`
+        : secondaryActions;
+    const intro = `<header class="command-page-intro">
             <div>
                 <h1>总览看板</h1>
-                <p>查看待办事项、项目进度和临近节点。</p>
+                <p>${enterprise ? now.toLocaleDateString('zh-CN', {year:'numeric', month:'long', day:'numeric', weekday:'long'}) : '查看待办事项、项目进度和临近节点。'}</p>
             </div>
             <div class="command-page-actions">
-                <button class="btn btn-secondary" data-command-action="batch-advance">批量推进</button>
-                <button class="btn btn-secondary" data-command-action="import-projects">导入项目</button>
-                <button class="btn btn-secondary" data-command-action="export">导出项目</button>
+                ${actions}
                 <button class="btn btn-primary" data-command-action="new-project">＋ 新建项目</button>
             </div>
-        </header>
-
-        <section class="command-overview-grid">
-            <article class="command-panel command-action-queue">
+        </header>`;
+    const queue = `<article class="command-panel command-action-queue">
                 <div class="command-panel-head"><div><span>待办节点</span><small>按紧急程度排序，点击直接处理对应阶段</small></div><button type="button" class="btn btn-ghost btn-sm" data-command-action="open-metric-list" data-metric="pending">全部待办 ${totalActionsCount}</button></div>
                 <div id="commandTaskArea">${renderCommandTaskArea(model)}</div>
-            </article>
-            <article class="command-node-card" data-command-node-card>
+            </article>`;
+    const node = `<article class="command-node-card" data-command-node-card>
                 <i class="command-node-accent" aria-hidden="true"></i>
                 <header class="command-node-head">
                     <div class="command-node-title"><span class="command-node-dot" aria-hidden="true"></span>下一个关键节点</div>
@@ -625,34 +669,35 @@ function renderCommandCenterDashboard(model, now = new Date()) {
                 </header>
                 <div class="command-node-body">${renderNearestNodeCountdown(focus, new Date())}</div>
                 <p class="command-node-context">仅展示尚未到期的计划节点；${model.metrics.overdue ? `另有 ${model.metrics.overdue} 个逾期节点，请在逾期明细中处理。` : '当前没有逾期节点。'}</p>
-            </article>
-            <div class="command-metric-grid">
-                <button type="button" class="command-metric${Number(model.metrics.active) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="active" data-metric-zero="${Number(model.metrics.active) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>进行中</span><strong>${model.metrics.active}</strong> <small class="command-metric-unit">个项目</small></button>
-                <button type="button" class="command-metric info${Number(model.metrics.unopened) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="unopened" data-metric-zero="${Number(model.metrics.unopened) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>未开标项目</span><strong>${model.metrics.unopened}</strong> <small class="command-metric-unit">个项目</small></button>
-                <button type="button" class="command-metric warning${Number(model.metrics.dueSoon) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="dueSoon" data-metric-zero="${Number(model.metrics.dueSoon) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>7 天内节点</span><strong>${model.metrics.dueSoon}</strong> <small class="command-metric-unit">个节点</small></button>
-                <button type="button" class="command-metric danger${Number(model.metrics.overdue) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="overdue" data-metric-zero="${Number(model.metrics.overdue) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>逾期节点</span><strong>${model.metrics.overdue}</strong> <small class="command-metric-unit">个节点</small></button>
-                <button type="button" class="command-metric positive${Number(model.metrics.completed) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="completed" data-metric-zero="${Number(model.metrics.completed) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>已完成</span><strong>${model.metrics.completed}</strong> <small class="command-metric-unit">个项目</small></button>
-            </div>
-        </section>
-
-        <section class="command-content-grid">
-            <article class="command-panel command-risk-panel">
+            </article>`;
+    const metricIcon = name => enterprise
+        ? `<span class="workspace-metric-icon" aria-hidden="true">${globalThis.PMIcons?.workspace?.(name) || ''}</span>` : '';
+    const metrics = `<div class="command-metric-grid">
+                <button type="button" class="command-metric${Number(model.metrics.active) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="active" data-metric-zero="${Number(model.metrics.active) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>${metricIcon('active')}进行中</span><strong>${model.metrics.active}</strong> <small class="command-metric-unit">个项目</small></button>
+                <button type="button" class="command-metric info${Number(model.metrics.unopened) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="unopened" data-metric-zero="${Number(model.metrics.unopened) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>${metricIcon('unopened')}未开标项目</span><strong>${model.metrics.unopened}</strong> <small class="command-metric-unit">个项目</small></button>
+                <button type="button" class="command-metric warning${Number(model.metrics.dueSoon) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="dueSoon" data-metric-zero="${Number(model.metrics.dueSoon) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>${metricIcon('dueSoon')}7 天内节点</span><strong>${model.metrics.dueSoon}</strong> <small class="command-metric-unit">个节点</small></button>
+                <button type="button" class="command-metric danger${Number(model.metrics.overdue) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="overdue" data-metric-zero="${Number(model.metrics.overdue) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>${metricIcon('overdue')}逾期节点</span><strong>${model.metrics.overdue}</strong> <small class="command-metric-unit">个节点</small></button>
+                <button type="button" class="command-metric positive${Number(model.metrics.completed) > 0 ? '' : ' is-zero'}" data-command-action="open-metric-list" data-metric="completed" data-metric-zero="${Number(model.metrics.completed) > 0 ? 'false' : 'true'}" aria-haspopup="dialog"><span>${metricIcon('completed')}已完成</span><strong>${model.metrics.completed}</strong> <small class="command-metric-unit">个项目</small></button>
+            </div>`;
+    const risks = `<article class="command-panel command-risk-panel">
                 <div class="command-panel-head"><div><span>风险事项</span><small>逾期、质疑与投诉</small></div><b class="${riskProjects.length > 0 ? 'has-risk' : 'is-zero'}" data-metric-zero="${riskProjects.length > 0 ? 'false' : 'true'}">${riskProjects.length}</b></div>
                 <div class="command-risk-list">${riskProjects.map(project => `<button type="button" data-command-action="select-project" data-project-id="${escHtml(String(project.id ?? ''))}">
                     <span class="command-risk-dot"></span><span><strong>${escHtml(project.name)}</strong><small>${escHtml(project.number || '')} · ${escHtml(project.challenge_state || '存在逾期节点')}</small></span><i>→</i>
                 </button>`).join('') || '<div class="command-empty command-empty-positive">未发现高优先级风险</div>'}</div>
-            </article>
-            <article class="command-panel command-project-panel">
+            </article>`;
+    const active = `<article class="command-panel command-project-panel">
                 <div class="command-panel-head"><div><span>进行中项目</span><small>显示前 5 个，完整项目保留在侧栏与明细列表</small></div><b>${totalActiveCount}</b></div>
-                <div class="command-project-list">${renderActiveProjectList(model.activeProjects, '暂无进行中项目', 5, model.isAggregated ? totalActiveCount : null, model.activeMethodCounts || null)}</div>
-            </article>
-            <article class="command-panel command-insight-panel">
+                <div class="command-project-list">${enterprise ? renderEnterpriseProjects(model.activeProjects, totalActiveCount) : renderActiveProjectList(model.activeProjects, '暂无进行中项目', 5, model.isAggregated ? totalActiveCount : null, model.activeMethodCounts || null)}</div>
+            </article>`;
+    const methods = `<article class="command-panel command-insight-panel">
                 <div class="command-panel-head"><div><span>采购方式分布</span><small>全部项目，含已关闭；点击进入采购方式看板</small></div><b>${model.metrics.total}</b></div>
                 ${renderInsightBreakdown(model.insights)}
-            </article>
-            ${renderBusinessDeadlineOverview(model.deadlineOverview)}
-        </section>
-    </div>`;
+            </article>`;
+    const deadlines = renderBusinessDeadlineOverview(model.deadlineOverview);
+    const content = enterprise
+        ? `${metrics}<div class="enterprise-overview">${queue}<div class="enterprise-priorities">${node}${risks}</div>${active}${methods}</div>${deadlines}`
+        : `<section class="command-overview-grid">${queue}${node}${metrics}</section><section class="command-content-grid">${risks}${active}${methods}${deadlines}</section>`;
+    return `<div class="command-dashboard command-dashboard-enter command-dashboard-v22${enterprise ? ' enterprise-dashboard' : ''}">${intro}${content}</div>`;
 }
 
 function renderCommandTaskArea(model) {
@@ -671,7 +716,8 @@ function renderCommandTaskArea(model) {
     }
     const summary = totalCount > preview.length
         ? `显示前 ${preview.length} 条，共 ${totalCount} 个节点` : `${totalCount} 个节点`;
-    return `<div class="command-task-filters" role="group" aria-label="筛选待办节点">${Object.entries(labels).map(([key,label])=>`<button type="button" data-command-action="filter-tasks" data-command-filter="${key}" aria-pressed="${key===commandTaskFilter}" class="${key===commandTaskFilter?'active':''}">${label}</button>`).join('')}<span>${summary}</span></div><div class="command-action-list">${preview.map(renderPriorityAction).join('') || '<div class="command-empty">当前条件下暂无待办节点</div>'}</div>`;
+    const list = commandUsesWorkspaceTheme() ? renderEnterpriseTasks(preview) : `<div class="command-action-list">${preview.map(renderPriorityAction).join('') || '<div class="command-empty">当前条件下暂无待办节点</div>'}</div>`;
+    return `<div class="command-task-filters" role="group" aria-label="筛选待办节点">${Object.entries(labels).map(([key,label])=>`<button type="button" data-command-action="filter-tasks" data-command-filter="${key}" aria-pressed="${key===commandTaskFilter}" class="${key===commandTaskFilter?'active':''}">${label}</button>`).join('')}<span>${summary}</span></div>${list}`;
 }
 
 function filterCommandTasks(filter) {
@@ -907,10 +953,10 @@ function ensureCommandPalette() {
                 <span aria-hidden="true">⌕</span>
                 <input id="commandPaletteInput" autocomplete="off" placeholder="搜索项目、编号、采购人或命令" aria-label="搜索项目或命令" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="commandPaletteResults">
                 <kbd>Esc</kbd>
+                <button class="command-palette-close" type="button" aria-label="关闭命令面板">关闭</button>
             </div>
             <div id="commandPaletteStatus" class="sr-only" role="status" aria-live="polite"></div>
             <div id="commandPaletteResults" class="command-palette-results" role="listbox" aria-label="项目与命令搜索结果"></div>
-            <button class="command-palette-close" type="button" aria-label="关闭命令面板">关闭</button>
         </section>`;
     overlay.addEventListener('click', event => {
         if (event.target === overlay || event.target.closest('.command-palette-close')) {
@@ -1233,7 +1279,7 @@ function resetCommandCarousel(root = document) {
     if (nodes.length < 2 || commandCarouselPaused) return;
     if ((typeof effectiveMotionPreference==='function'?effectiveMotionPreference()!=='normal':globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) return;
     commandCarouselTimer = setInterval(() => {
-        if (commandCarouselPaused) return;
+        if (commandCarouselPaused || card.contains?.(globalThis.document?.activeElement)) return;
         const now = new Date();
         const fresh = typeof commandDashboardKeyNodes === 'function' ? commandDashboardKeyNodes(now) : collectKeyNodes(typeof allProjects !== 'undefined' ? allProjects : [], now);
         if (fresh.length < 2) {
@@ -1481,6 +1527,8 @@ function installCommandActionDelegation(root = document) {
         }
         const control = event.target?.closest?.('[data-command-action]');
         if (control) {
+            const menu = control.closest?.('.enterprise-actions[open]');
+            if (menu) { menu.open = false; menu.querySelector('summary')?.focus({preventScroll:true}); }
             dispatchCommandAction(control);
             return;
         }

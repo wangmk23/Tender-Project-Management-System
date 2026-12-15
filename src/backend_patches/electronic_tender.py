@@ -37,7 +37,6 @@ def initialize(db,project,method,value):
         raise c.CatalogError('ELECTRONIC_FLOW_REQUIRED',f"请先在{method['name']}流程中配置报名截止和开标模块")
     snap=c.project_snapshot(db,project.id);snap.pop('workflow_revision',None);snap['electronic_tender']=True
     c._sql(db,'UPDATE project_procurement_snapshots SET snapshot_json=:j WHERE project_id=:p',dict(j=c._json(snap),p=project.id))
-    ensure_schema(db)
     c._sql(db,"""INSERT INTO electronic_tender_ledgers(project_id) VALUES(:p)
         ON CONFLICT(project_id) DO NOTHING""",dict(p=project.id))
 
@@ -79,16 +78,25 @@ def cutoff(db,pid):
     except (TypeError,ValueError):return stage,None
 
 
+def pricing_by_lot(db, pid, scopes):
+    pricing = {str(lid or 0): 'amount' for lid in scopes}
+    if c._sql(db, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='engineering_tender_lots'").first():
+        for key, value in c._sql(db, """SELECT lot_key,json_extract(settings_json,'$.pricing')
+                FROM engineering_tender_lots WHERE project_id=:p""", dict(p=pid)):
+            if str(key) in pricing:
+                pricing[str(key)] = value
+    return pricing
+
+
 def ledger(db,pid):
     row=c._sql(db,'SELECT * FROM electronic_tender_ledgers WHERE project_id=:p',dict(p=pid)).mappings().first()
     return dict(row) if row else dict(revision=0,counts_json='[]',quotes_json='{}',cutoff_snapshot=None)
 
 
-def registration_minimum(db, project, lot_id=None):
+def _minimums(db, project, lot_ids):
     if __package__:from . import supplier_quantity
     else:import supplier_quantity
-    lot = next((l for l in project.lots if l.id == lot_id), None) if lot_id is not None else None
-    return supplier_quantity.quantity_rule_for_scope(db, project, lot)['minimum']
+    return supplier_quantity.registration_minimums(db, project, lot_ids)
 
 
 def confirmed_result(entry, minimum):
@@ -101,15 +109,25 @@ def confirmed_result(entry, minimum):
     return meets if type(meets) is bool else None
 
 
-def observation(db,project,lot_id=None):
-    row=ledger(db,project.id);stage,deadline=cutoff(db,project.id)
+def _observations(row, stage, deadline, minimums):
     valid=bool(deadline and datetime.now(timezone.utc)>=deadline and row['cutoff_snapshot']==deadline.isoformat())
-    entry=next((x for x in json.loads(row['counts_json']) if x['lot_id']==lot_id),{})
-    minimum=registration_minimum(db,project,lot_id)
-    meets=confirmed_result(entry,minimum)
-    confirmed=valid and type(meets) is bool
-    return dict(meets_minimum=meets if confirmed else None,confirmed=confirmed,minimum=minimum,
-                cutoff=deadline.isoformat() if deadline else None,stage_key=stage['stage_key'] if stage else None)
+    entries = {entry['lot_id']: entry for entry in json.loads(row['counts_json'])}
+    result = {}
+    for lid, minimum in minimums.items():
+        entry = entries.get(lid, {})
+        meets = confirmed_result(entry, minimum)
+        confirmed = valid and type(meets) is bool
+        result[lid] = dict(meets_minimum=meets if confirmed else None, confirmed=confirmed, minimum=minimum,
+                           cutoff=deadline.isoformat() if deadline else None, stage_key=stage['stage_key'] if stage else None)
+    return result
+
+
+def observations(db, project, lot_ids):
+    return _observations(ledger(db, project.id), *cutoff(db, project.id), _minimums(db, project, lot_ids))
+
+
+def observation(db,project,lot_id=None):
+    return observations(db, project, [lot_id])[lot_id]
 
 
 def state(db,project):
@@ -119,14 +137,14 @@ def state(db,project):
     results=[]
     minimums=[]
     if active:
-        for lid in scope_ids:
-            observed=observation(db,project,lid)
+        for lid, observed in _observations(row, stage, deadline, _minimums(db, project, scope_ids)).items():
             minimums.append(dict(lot_id=lid,minimum=observed['minimum']))
             if observed['confirmed']:
                 results.append(dict(lot_id=lid,meets_minimum=observed['meets_minimum']))
     confirmed=len(results)==len(scope_ids)
     return dict(enabled=active,revision=row['revision'],results=results,quotes=json.loads(row['quotes_json']) if confirmed else {},
                 minimum=minimums[0]['minimum'] if active and scope_ids==[None] else None,minimums=minimums,
+                pricing_by_lot=pricing_by_lot(db,project.id,scope_ids),
                 registration_stage_key=stage['stage_key'] if stage else None,cutoff=deadline.isoformat() if deadline else None,
                 after_cutoff=bool(deadline and now>=deadline),registration_confirmed=confirmed,
                 closed_lot_ids=sorted(closed_lot_ids(db,project.id)),
@@ -135,6 +153,9 @@ def state(db,project):
 
 def verify_write(db,project,payload):
     c._lock(db);db.session.refresh(project)
+    if __package__:from . import recycle_bin
+    else:import recycle_bin
+    if recycle_bin.is_deleted(db,'project',project.id):raise c.CatalogError('PROJECT_NOT_FOUND','项目不存在',404)
     if not enabled(db,project.id):raise c.CatalogError('NOT_ELECTRONIC_TENDER','当前项目未选择电子标',409)
     if project.is_terminated:raise c.CatalogError('PROJECT_CLOSED','项目已关闭，原电子标记录保留',409)
     row=ledger(db,project.id)
@@ -153,6 +174,7 @@ def save_counts(db,project,payload,actor):
     values=payload.get('results')
     if not isinstance(values,list) or not values:raise ValueError('请登记报名有效性')
     lots=list(getattr(project,'lots',[]) or []);by_id={l.id:l for l in lots};scope_ids=set(by_id) if lots else {None}
+    minimums = _minimums(db, project, scope_ids)
     counts=[];seen=set()
     for item in values:
         if not isinstance(item,dict):raise ValueError('报名有效性格式不正确')
@@ -160,7 +182,7 @@ def save_counts(db,project,payload,actor):
         if lid is not None and (type(lid) is not int or lid<=0):raise ValueError('采购包标识不正确')
         if lid not in scope_ids or lid in seen:raise ValueError('采购包不属于本项目或重复登记')
         if type(meets) is not bool or 'count' in item:raise ValueError('请选择是否达到最低供应商参与要求')
-        seen.add(lid);counts.append(dict(lot_id=lid,meets_minimum=meets,minimum=registration_minimum(db,project,lid)))
+        seen.add(lid);counts.append(dict(lot_id=lid,meets_minimum=meets,minimum=minimums[lid]))
     if seen!=scope_ids:raise ValueError('请登记各采购包报名有效性')
     shortages=[x for x in counts if not x['meets_minimum']]
     if shortages and payload.get('confirm_shortage') is not True:
@@ -197,28 +219,63 @@ def quote_amount(value):
     return format(amount,'.2f')
 
 
+def quote_value(value, pricing):
+    if pricing == 'amount':
+        return quote_amount(value)
+    if pricing not in ('reduction', 'rate'):
+        raise ValueError('未知的报价单位')
+    if value is None or value == '':
+        return ''
+    if type(value) not in (str, int, float, Decimal) or len(str(value)) > 48:
+        raise ValueError('请填写有效的百分比报价')
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        raise ValueError('请填写有效的百分比报价') from None
+    if not number.is_finite() or not 0 <= number <= 100 or number.as_tuple().exponent < -6:
+        raise ValueError('百分比报价须在0至100之间，最多六位小数')
+    return format(number.normalize(), 'f') if number else '0'
+
+
+def store_quotes(db, pid, quotes):
+    """Update the sole opening quote store under the caller's project write lock."""
+    c._sql(db, """INSERT INTO electronic_tender_ledgers(project_id,revision,quotes_json,updated_at)
+        VALUES(:p,1,:q,:t) ON CONFLICT(project_id) DO UPDATE SET quotes_json=excluded.quotes_json,
+        revision=electronic_tender_ledgers.revision+1,updated_at=excluded.updated_at""",
+        dict(p=pid, q=c._json(quotes), t=datetime.now(timezone.utc).isoformat()))
+
+
 def save_quotes(db,project,payload,actor):
     row=verify_write(db,project,payload)
-    observations=[observation(db,project,getattr(l,'id',None)) for l in (list(getattr(project,'lots',[]) or []) or [None])]
-    if not all(x['confirmed'] for x in observations):raise c.CatalogError('ELECTRONIC_REGISTRATION_PENDING','请先在报名截止后登记报名有效性',409)
+    scope_ids = [l.id for l in project.lots] or [None]
+    observed = _observations(row, *cutoff(db, project.id), _minimums(db, project, scope_ids))
+    if not all(x['confirmed'] for x in observed.values()):raise c.CatalogError('ELECTRONIC_REGISTRATION_PENDING','请先在报名截止后登记报名有效性',409)
     regs={r.id:r for r in project.registrations};quotes=json.loads(row['quotes_json']);seen=set();items=payload.get('quotes')
     if not isinstance(items,list):raise ValueError('报价格式不正确')
+    pricing = pricing_by_lot(db, project.id, scope_ids)
+    expected = payload.get('pricing_by_lot', {})
+    if not isinstance(expected, dict):raise ValueError('计价方式格式无效')
     for item in items:
         if not isinstance(item,dict):raise ValueError('报价格式不正确')
         rid=item.get('registration_id')
         if type(rid) is not int or rid not in regs or rid in seen:raise ValueError('供应商不属于本项目或重复登记')
-        require_open_scope(db,project,getattr(regs[rid],'lot_id',None))
-        seen.add(rid);quotes[str(rid)]=quote_amount(item.get('amount'))
-    c._sql(db,'UPDATE electronic_tender_ledgers SET quotes_json=:q,revision=revision+1,updated_at=:t WHERE project_id=:p',dict(q=c._json(quotes),t=datetime.now(timezone.utc).isoformat(),p=project.id))
+        lid = getattr(regs[rid], 'lot_id', None)
+        require_open_scope(db,project,lid,observed=observed.get(lid))
+        key = str(lid or 0)
+        unit = pricing[key]
+        if item.get('pricing', expected.get(key, 'amount')) != unit:
+            raise c.CatalogError('PRICING_CONFLICT','该标段计价方式已变化，请重新读取并按当前单位登记',409)
+        seen.add(rid);quotes[str(rid)]=quote_value(item.get('amount'),unit)
+    store_quotes(db,project.id,quotes)
     c._audit(db,'electronic_opening_quotes',project.id,dict(before=json.loads(row['quotes_json']),after=quotes),actor)
 
 
 
 
-def require_open_scope(db,project,lid):
+def require_open_scope(db,project,lid,*,observed=None):
     lots=list(getattr(project,'lots',[]) or [])
     if lots and lid not in {l.id for l in lots}:raise ValueError('请选择本项目已确认报名有效的采购包')
-    observed=observation(db,project,lid)
+    if observed is None:observed=observation(db,project,lid)
     if not observed['confirmed'] or not observed['meets_minimum']:
         raise c.CatalogError('ELECTRONIC_REGISTRATION_PENDING','该项目或采购包尚未确认报名有效，或已流标',409)
     if lid is not None and c._sql(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='lot_procurement_controls'").first():
@@ -240,8 +297,8 @@ def completion_problem(db,project,key):
     if not (registration or opening or later):return None
     scopes=list(getattr(project,'lots',[]) or []) or [None]
     closed=closed_lot_ids(db,project.id)
-    observations=[observation(db,project,getattr(l,'id',None)) for l in scopes if getattr(l,'id',None) not in closed]
-    if not observations or not all(x['confirmed'] and x['meets_minimum'] for x in observations):
+    observed = observations(db, project, {getattr(l, 'id', None) for l in scopes} - closed)
+    if not observed or not all(x['confirmed'] and x['meets_minimum'] for x in observed.values()):
         return dict(code='ELECTRONIC_REGISTRATION_PENDING',error='请在报名截止后确认项目或各未流标采购包的报名有效性')
     if opening:
         if __package__:from . import tender_guarantee
@@ -273,8 +330,8 @@ def register(app,db,models,authorize):
             c._lock(db)
             if match:
                 g.electronic_tender_project=pid
-                infos=[observation(db,project,getattr(l,'id',None)) for l in (list(getattr(project,'lots',[]) or []) or [None])]
-                if not all(x['confirmed'] for x in infos) or project.is_terminated:
+                infos = observations(db, project, [l.id for l in project.lots] or [None])
+                if not all(x['confirmed'] for x in infos.values()) or project.is_terminated:
                     raise c.CatalogError('ELECTRONIC_REGISTRATION_PENDING','报名阶段不登记公司；截止后确认报名有效性，再到开标登记解密名单',409)
                 if not request.path.endswith('/import'):
                     body=request.get_json(silent=True)
@@ -285,7 +342,7 @@ def register(app,db,models,authorize):
                     if lid in (None,''):lid=None
                     elif type(lid) is int or isinstance(lid,str) and lid.isdigit():lid=int(lid)
                     else:raise ValueError('采购包标识不正确')
-                    require_open_scope(db,project,lid)
+                    require_open_scope(db,project,lid,observed=infos.get(lid))
 
             else:
                 body=request.get_json(silent=True)

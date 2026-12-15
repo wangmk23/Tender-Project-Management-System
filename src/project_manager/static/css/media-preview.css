@@ -14,7 +14,7 @@
     --media-scale-unit:max(18px,calc(var(--ui-copy-size,13px) * 1.38));
     color-scheme:light;
 }
-:root[data-theme=dark] .media-preview-container { --media-accent-text-color:#101827;color-scheme:dark; }
+:root:is([data-theme=dark],[data-theme=obsidian]) .media-preview-container { --media-accent-text-color:#101827;color-scheme:dark; }
 .media-preview-stage { width:min(100%,1120px);min-width:0;margin:auto; }
 .media-preview-caption { display:grid;gap:6px;margin:0 0 16px; }
 .media-preview-caption h2 {

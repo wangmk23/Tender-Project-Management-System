@@ -3,12 +3,56 @@ import tempfile
 import unittest
 from types import SimpleNamespace
 from flask import Flask
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session
 from src.backend_patches import calendar_service as cs
 from src.backend_patches import stage_templates
 
 class CalendarServiceTests(unittest.TestCase):
+    def test_calendar_uses_each_projects_snapshot_even_without_a_venue(self):
+        engine = create_engine('sqlite://')
+        with tempfile.TemporaryDirectory() as folder, Session(engine) as session:
+            session.execute(text('CREATE TABLE stages(project_id INTEGER, stage_key TEXT, '
+                                 'planned_datetime TEXT, stage_name TEXT, modules_json TEXT, '
+                                 'opening_location TEXT, template_removed INTEGER)'))
+            session.execute(text('INSERT INTO stages VALUES '
+                                 '(:pid,:key,:at,:name,:modules,:venue,:removed)'), [
+                dict(pid=1, key='session', at='1999-12-12 08:00', name='第一标开标',
+                     modules='["bid_opening"]', venue='', removed=0),
+                dict(pid=2, key='session', at='1999-12-12 08:00', name='原项目评审',
+                     modules='["evaluation"]', venue='旧地址', removed=1),
+                dict(pid=3, key='session', at='1999-11-12 08:00', name='上月开标',
+                     modules='["bid_opening"]', venue='上月地址', removed=0),
+            ])
+            session.commit()
+            app = Flask(__name__)
+
+            @app.get('/api/calendar')
+            def calendar_data():
+                rows = [dict(project_id=pid, stage_key='session', stage_name='session') for pid in (1, 2)]
+                rows.append(dict(rows[0], kind='business_deadline', stage_name='答复期限'))
+                return {'cells': [{'date_str': '1999-12-12', 'events': rows}]}
+
+            cs.register(app, SimpleNamespace(session=session), {'Project': object, 'DATA_DIR': folder})
+            stage_reads = []
+
+            @event.listens_for(engine, 'before_cursor_execute')
+            def count_stage_reads(_conn, _cursor, sql, _params, _context, _many):
+                if 'FROM STAGES' in sql.upper():
+                    stage_reads.append(sql)
+
+            data = app.test_client().get('/api/calendar?year=1999&month=12').get_json()
+            opening, evaluation, deadline = data['cells'][0]['events']
+            self.assertEqual(opening['stage_name'], '第一标开标')
+            self.assertIs(opening['is_opening'], True)
+            self.assertFalse(opening.get('opening_location'))
+            self.assertEqual(evaluation['stage_name'], '原项目评审')
+            self.assertIs(evaluation['is_opening'], False)
+            self.assertIs(evaluation['template_removed'], True)
+            self.assertNotIn('opening_location', evaluation)
+            self.assertEqual(deadline, dict(project_id=1, stage_key='session', stage_name='答复期限', kind='business_deadline'))
+            self.assertEqual(len(stage_reads), 1)
+
     def test_older_calendar_and_final_month_keep_their_stage_venues(self):
         with tempfile.TemporaryDirectory() as folder, Session(create_engine('sqlite://')) as session:
             session.execute(text('CREATE TABLE stages(project_id INTEGER,stage_key TEXT,planned_datetime TEXT,opening_location TEXT)'))

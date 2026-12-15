@@ -158,7 +158,11 @@ const THEME_OPTIONS = [
     {key:'default', name:'默认浅色', desc:'清爽、耐看，适合日常办公'},
     {key:'blue', name:'清爽蓝', desc:'更明确的蓝色主调'},
     {key:'green', name:'护眼绿', desc:'低饱和背景，长时间查看更舒服'},
-    {key:'dark', name:'暗色', desc:'夜间或低光环境使用'}
+    {key:'dark', name:'暗色', desc:'夜间或低光环境使用'},
+    {key:'enterprise', name:'企业工作台', desc:'浅色导航、指标栏与待办明细表'},
+    {key:'cobalt', name:'钴蓝云台', desc:'深蓝导航与明亮工作区'},
+    {key:'teal', name:'松石协作', desc:'浅松石导航与低饱和工作区'},
+    {key:'obsidian', name:'曜石控制台', desc:'深色工作区与浅蓝操作控件'}
 ];
 
 function applyTheme(theme) {
@@ -221,7 +225,7 @@ function accountControlPermission(node) {
     if (calls.some(name => /^(?:exportData|exportRegistrations|downloadAttachment|downloadPreviewFile|downloadImportTemplate)$/.test(name))) return 'export_data';
     if (calls.some(name => /^(?:showUploadDialog|handleFilesSelected|uploadFiles|renameAttachment|deleteAttachment|batchDeleteAttachments|doBatchDelete|uploadRegistrationFiles|uploadClarificationFiles|uploadComplaintFiles|uploadComplaintEventFiles)$/.test(name))) return 'manage_attachments';
     if (calls.some(name => /^(?:openUserManagement|showUserForm|saveUser|deleteUser|toggleUserActive|resetUserPassword|saveReminderSettings|saveRecipientGroupDraft|saveSupplierMinimumSettings|saveLoginSubtitle|saveAttachmentUploadLimit|saveExportFolder|chooseExportFolder|setExportFolderPreset|openExportFolder|setAutoStart|bindDataRecoveryKey|exportDataRecoveryKey|saveBackupDirectory|chooseBackupDirectory|resetBackupDirectory|openBackupDirectory|saveStageOrder|saveStageTemplates|deleteProcurementMethod|toggleProcurementMethod|moveProcurementMethod|editPurchaserCategory|deactivatePurchaserCategory|sendRecipientGroupTest|sendReminderTestEmail|retryGuaranteeMail)$/.test(name))) return 'admin';
-    if (calls.some(name => /^(?:editCurrentProject|saveEditProject|saveProjectInfo|toggleStage|completeStage|doCompleteStage|saveStageAndClose|saveStageFromSlide|toggleStageCompleted|syncStageCompleted|toggleSkipFromRow|syncSkipStage|toggleSkipStage|toggleStageChecklist|saveNoDeposit|toggleDepositRow|enterBatchMode|batchSetPlannedDate|batchCompleteSelected|doBatchSetDateV2|openBatchAdvanceDialog|doBatchAdvance|addChecklistItem|editChecklistItem|deleteChecklistItem|showRegistrationForm|showRegistrationImportDialog|deleteRegistration|showLotForm|deleteLot|showLotRuleForm|showBidResultForm|deleteBidResult|showNoticeForm|deleteNotice|showInvoiceForm|deleteInvoice|showArchiveForm|showArchiveCatalogForm|showBulkArchiveForm|deleteArchive|deleteArchiveCatalogItem|showClarificationForm|deleteClarification|showComplaintForm|showComplaintEventForm|deleteComplaint|deleteComplaintEvent|resolveComplaint|escalateComplaint|showManualLotFlowForm|showRestoreLotForm|showProjectWorkflowEditor|editCloseReason|reopenProject|setCloseType|saveOnlineBiddingInline|confirmTenderRoster|showTenderSupplierForm|showGuaranteeAmountForm|showGuaranteePaymentForm|showGuaranteeRefundForm|showGuaranteeResumeForm|showGuaranteeRuleForm|showGuaranteeSpecialForm|showGuaranteeRecalculation|tgSave|bdConfirmDeadline|bdUpdateRule|bdChangeStatus|bdSaveSettings)$/.test(name))) return 'edit_projects';
+    if (calls.some(name => /^(?:editCurrentProject|saveEditProject|saveProjectInfo|toggleStage|completeStage|doCompleteStage|saveStageAndClose|saveStageFromSlide|toggleStageCompleted|syncStageCompleted|toggleSkipFromRow|syncSkipStage|toggleSkipStage|toggleStageChecklist|saveNoDeposit|toggleDepositRow|enterBatchMode|batchSetPlannedDate|batchCompleteSelected|doBatchSetDateV2|openBatchAdvanceDialog|doBatchAdvance|addChecklistItem|editChecklistItem|deleteChecklistItem|showRegistrationForm|showRegistrationImportDialog|deleteRegistration|showLotForm|deleteLot|showLotRuleForm|showBidResultForm|deleteBidResult|showNoticeForm|deleteNotice|showInvoiceForm|deleteInvoice|showArchiveForm|showArchiveCatalogForm|toggleProcurementArchive|showBulkArchiveForm|deleteArchive|deleteArchiveCatalogItem|showClarificationForm|deleteClarification|showComplaintForm|showComplaintEventForm|deleteComplaint|deleteComplaintEvent|resolveComplaint|escalateComplaint|showManualLotFlowForm|showRestoreLotForm|showProjectWorkflowEditor|editCloseReason|reopenProject|setCloseType|saveOnlineBiddingInline|confirmTenderRoster|showTenderSupplierForm|showGuaranteeAmountForm|showGuaranteePaymentForm|showGuaranteeRefundForm|showGuaranteeResumeForm|showGuaranteeRuleForm|showGuaranteeSpecialForm|showGuaranteeRecalculation|tgSave|bdConfirmDeadline|bdUpdateRule|bdChangeStatus|bdSaveSettings)$/.test(name))) return 'edit_projects';
     if (node.matches?.(':is(#infoContent .info-form, #slideBody .stage-editor, #slideBody .biz-sec) :is(input:not([type="hidden"]):not([type="search"]), select, textarea, .pm-datetime-trigger, .pm-select-trigger)')) return 'edit_projects';
     if (node.matches?.('#settingsContent .settings-card:not(:has(.appearance-preferences)) :is(input:not([type="hidden"]):not([type="search"]), select, textarea, .pm-datetime-trigger, .pm-select-trigger)')) return 'admin';
     return '';
@@ -327,6 +331,7 @@ function syncApplicationAccess(value) {
     const limited = status.mode !== 'full';
     if (!limited) {
         document.getElementById('appAccessBanner')?.remove();
+        if (typeof MobileWorkspace !== 'undefined') MobileWorkspace.syncAccessBanner();
         applicationAccessObserver?.disconnect();applicationAccessObserver = null;
         document.querySelectorAll('[data-access-disabled]').forEach(node => setAccessControlRestriction(node, 'accessDisabled', false));
         refreshAccountAccessControls();
@@ -339,6 +344,7 @@ function syncApplicationAccess(value) {
     }
     host.innerHTML = `<strong>${status.mode === 'read_only' ? '当前为只读状态' : '当前授权不可用'}</strong><p>${escHtml(status.message || '请核对授权状态后继续办理。')}</p><button type="button" class="btn btn-secondary btn-sm">刷新授权状态</button>`;
     host.querySelector('button').onclick = () => refreshApplicationAccess(true);
+    if (typeof MobileWorkspace !== 'undefined') MobileWorkspace.syncAccessBanner();
     refreshApplicationAccessControls();
     if (!applicationAccessObserver && typeof MutationObserver === 'function') {
         applicationAccessObserver = new MutationObserver(refreshApplicationAccessControls);
@@ -752,7 +758,14 @@ function toggleSidebar() {
     sidebar.classList.add('open');
     document.getElementById('sidebarBackdrop')?.classList.add('open');
     syncSidebarAccessibility();
-    activateDialogFocus(sidebar, closeSidebar);
+    const browse = document.getElementById('sidebarBrowse');
+    if (browse?.clientHeight) {
+        sidebar.querySelector('.sidebar-views-toggle')?.setAttribute('aria-expanded', 'false');
+        browse.scrollTop = 0;
+    }
+    const initialFocus = globalThis.matchMedia?.('(pointer: coarse)')?.matches
+        ? sidebar.querySelector('.sidebar-close') : null;
+    activateDialogFocus(sidebar, closeSidebar, initialFocus);
 }
 function closeSidebar({restoreFocus = true} = {}) {
     const sidebar = document.getElementById('sidebar');
@@ -1132,7 +1145,7 @@ function switchView(name, options = null) {
     if (name === 'settings') loadSettingsView();
     }
     playViewEnter(document.getElementById('view-' + name));
-    if (changed) {
+    if (changed || (options?.fromSidebar && document.getElementById('sidebar')?.classList.contains('open'))) {
         closeSidebar({restoreFocus: false});
         const target = document.querySelector(`#view-${name} h1`) || document.getElementById('view-' + name);
         target.setAttribute('tabindex', '-1');
@@ -1234,7 +1247,7 @@ function handleDialogFocus(event) {
     }
 }
 
-function activateDialogFocus(container, close) {
+function activateDialogFocus(container, close, initialFocus = null) {
     if (!dialogFocusStack.some(entry => entry.container === container)) {
         dialogFocusStack.push({container, close, returnFocus: document.activeElement});
     }
@@ -1246,7 +1259,8 @@ function activateDialogFocus(container, close) {
         document.addEventListener('focusin', handleDialogFocus, true);
         dialogFocusListenersReady = true;
     }
-    focusDialogStart(container);
+    initialFocus?.focus({preventScroll: true});
+    if (!initialFocus || document.activeElement !== initialFocus) focusDialogStart(container);
 }
 
 function releaseDialogFocus(container, {restoreFocus = true} = {}) {
