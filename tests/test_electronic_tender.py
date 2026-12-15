@@ -111,6 +111,7 @@ class ElectronicTenderTests(unittest.TestCase):
         self.db.session.execute(text("INSERT INTO project_lots(id,project_id,lot_number) VALUES(31,:p,'包1'),(32,:p,'包2')"),dict(p=pid));self.db.session.commit()
         p.lots=[NS(id=31,lot_number='包1'),NS(id=32,lot_number='包2')]
         state=self.state(pid)
+        self.assertEqual([item['lot_id'] for item in state['minimums']], [31,32])
         r=self.client.put(f'/api/projects/{pid}/electronic-tender/registration',json=dict(revision=0,record_version=state['record_version'],results=[dict(lot_id=31,meets_minimum=False),dict(lot_id=32,meets_minimum=True)],confirm_shortage=True),headers=self.headers)
         self.assertEqual(r.status_code,200,r.json);self.assertFalse(p.is_terminated)
         statuses=dict(self.db.session.execute(text('SELECT lot_id,status FROM lot_procurement_controls')).all())

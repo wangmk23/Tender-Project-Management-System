@@ -59,12 +59,12 @@ def _resolve_quantity_rule(snapshot, control, override):
 
 def registration_minimums(database, project, lot_ids):
     """Read the same rules as quantity_rule_for_scope without querying once per lot."""
-    lot_ids = set(lot_ids)
+    lot_ids = dict.fromkeys(lot_ids)  # Preserve the same lot order as the opening form.
     snapshot = c.project_snapshot(database, project.id)
     if not snapshot:
-        return dict.fromkeys(lot_ids)
+        return lot_ids
     snapshots, controls = {}, {}
-    ids = [lot.id for lot in project.lots if lot.id in lot_ids] if lot_ids - {None} else []
+    ids = [lot.id for lot in project.lots if lot.id in lot_ids] if any(lid is not None for lid in lot_ids) else []
     if ids:
         params = dict(ids=c._json(ids))
         snapshots = {row[0]: json.loads(row[1]) for row in c._sql(database,
