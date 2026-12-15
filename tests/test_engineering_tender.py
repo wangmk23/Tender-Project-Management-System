@@ -400,7 +400,9 @@ class EngineeringTenderTests(unittest.TestCase):
                     json=dict(revision=saved.json['revision'], roster_token=saved.json['roster_token']))
                 self.assertEqual(r.status_code, 200, r.json)
                 output = Path(r.json['path'])
-                self.assertEqual((output.name, output.parent), (r.json['filename'], directory))
+                self.assertEqual(output.name, r.json['filename'])
+                # A Windows runner can expose TEMP as an 8.3 alias of the selected export folder.
+                self.assertTrue(output.parent.samefile(directory), (output.parent, directory))
                 self.assertEqual(output.read_bytes(), b'isolated workbook')
                 paths.append(output)
             self.assertNotEqual(*paths)
