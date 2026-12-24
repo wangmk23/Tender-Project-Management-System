@@ -64,6 +64,13 @@ def upgrade_preserves_facts(before, after):
     for pid, project in expected.items():
         if 'engineering_lots' in actual.get(pid, {}):
             project.setdefault('engineering_lots', [])
+        # v5.10.21 adds a derived void count to the existing lot summary.
+        prior = project.get('lot_supplier_state')
+        current = actual.get(pid, {}).get('lot_supplier_state')
+        if isinstance(prior, dict) and isinstance(current, dict) and 'voided_count' in current:
+            if type(current['voided_count']) is not int:
+                return False
+            prior.setdefault('voided_count', 0)
     return expected == actual
 
 

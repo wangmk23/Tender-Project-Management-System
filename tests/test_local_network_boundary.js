@@ -81,7 +81,8 @@ async function testApiFormOptionsAndErrors() {
 
 function testBusinessUploadsUseApiForm() {
     assert.doesNotMatch(businessSource, /\bfetch\(/);
-    assert.equal((businessSource.match(/\bapiForm\(/g) || []).length, 6);
+    assert.equal((businessSource.match(/\bapiForm\(/g) || []).length, 7);
+    assert.match(extractFunction(businessSource, 'uploadLotEvidence'), /await apiForm\(.+attachments/);
 }
 
 function testEveryFetchUsesTheBoundary() {

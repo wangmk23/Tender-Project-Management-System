@@ -12,6 +12,17 @@ from tools.verify_installation_release import digest, pinned_asset, restore_snap
 
 
 class AcceptanceBoundaryTests(unittest.TestCase):
+    def test_only_zero_is_a_valid_new_void_count(self):
+        prior = {1: {'lot_supplier_state': {'active_count': 2}}}
+        def state(n):
+            return {1: {'lot_supplier_state': {'active_count': 2, 'voided_count': n}}}
+        self.assertTrue(upgrade_preserves_facts(prior, state(0)))
+        self.assertTrue(upgrade_preserves_facts(state(1), state(1)))
+        for n in (1, False, None, '0'):
+            self.assertFalse(upgrade_preserves_facts(prior, state(n)))
+        self.assertFalse(upgrade_preserves_facts(state(1), state(0)))
+        self.assertFalse(upgrade_preserves_facts(state(0), prior))
+
     def test_legacy_upgrade_accepts_only_an_empty_new_engineering_view(self):
         prior = {1: {'name': '原项目'}}
         empty = {1: {'name': '原项目', 'engineering_lots': []}}
