@@ -2,11 +2,12 @@
   "version": "v5.10.21-public",
   "system_runtime_version": "5.10.21",
   "issuer_version": "1.11",
-  "status": "candidate",
+  "status": "released",
   "release_date": "2026-12-24",
   "assets": {
     "license-issuer.exe": "f73454ee29976b4dac3a907497ea8b86ae77b7555e9b011ee1f90889dc046416",
-    "license-bound.exe": "fd7cc43be409e7b4f12736417cca12091a226d6a4c2aef67000a8fbcfa5ba2fa"
+    "license-bound.exe": "fd7cc43be409e7b4f12736417cca12091a226d6a4c2aef67000a8fbcfa5ba2fa",
+    "procurement-project-manager.exe": "ae93788d4f506341bdb3de36dbd6174342db74bcff8c291c181e3b02391ce1de"
   },
   "media_engine": {
     "version": "9.0.2",
