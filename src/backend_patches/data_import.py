@@ -921,6 +921,14 @@ def _build_import_routes(app, db, models):
         consortium_registration.ensure_schema(db)
         consortium_registration.registration_write_lock.acquire()
         try:
+            if __package__:
+                from . import electronic_tender as lot_tender
+            else:
+                import electronic_tender as lot_tender
+            closed_lots = set()
+            if lots and hasattr(db.session, "execute"):
+                lot_tender.c._lock(db)
+                closed_lots = lot_tender.closed_lot_ids(db, pid)
             existing_by_key = {consortium_registration.supplier_identity(row.company_name, row.lot_id): row
                                for row in db.session.query(SupplierRegistration).filter_by(project_id=pid).all()}
             for record in rows:
@@ -931,6 +939,8 @@ def _build_import_routes(app, db, models):
                     company_name = _field(record, mapping, "company_name")
                     identity = registration_key(record, mapping)
                     lot_id = identity[0]
+                    if lot_id in closed_lots or (closed_lots and not lot_id):
+                        raise ValueError("请选择仍在采购的包，已流标或废标的包不能导入报名")
                     details = details_by_key.get(identity, [])
                     consumed_details.add(identity)
                     existing = existing_by_key.get(identity)

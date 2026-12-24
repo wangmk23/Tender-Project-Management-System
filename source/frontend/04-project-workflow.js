@@ -82,18 +82,21 @@ function renderInfo() {
     const p = currentProject;
     const container = document.getElementById('infoContent');
     const lots = p.lots || [];
+    const rolledUp = p.is_terminated && lots.length && typeof lotEnded==='function' && lots.every(l=>lotEnded(p,l.id));
     const lotsHtml = lots.length ? lots.map(l => `
         <div class="info-lot-row">
             <div class="info-lot-main">
                 <strong>${escHtml(l.lot_number || '')}</strong>
                 <span>${escHtml(l.lot_name || '')}</span>
                 ${l.budget ? `<em>${escHtml(projectBudgetDisplay(l.budget))}</em>` : ''}
+                ${typeof lotDispositionRow==='function' ? lotDispositionRow(p,l) : ''}
                 ${l.notes ? `<small>${escHtml(l.notes)}</small>` : ''}
             </div>
             <div class="info-lot-actions">
                 ${typeof engineeringLotEntry === 'function' ? engineeringLotEntry(l.id) : ''}
+                ${typeof lotEnded==='function' && lotEnded(p,l.id)?'':`
                 <button class="btn btn-sm btn-secondary" onclick="showLotForm(${l.id})">编辑</button>
-                <button class="btn btn-sm btn-danger" onclick="deleteLot(${l.id})">删除</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteLot(${l.id})">删除</button>`}
             </div>
         </div>
     `).join('') : typeof engineeringLotEntry === 'function' ? '' : '<div class="info-lot-empty">暂无包/标段</div>';
@@ -144,7 +147,7 @@ function renderInfo() {
         <div class="close-reason-box ${p.terminated_type}">
             <div class="close-reason-head">
                 <span class="close-reason-tag"><span data-ui-icon="${p.terminated_type === 'liubiao' ? '🚫' : '🟠'}"></span> ${p.terminated_type === 'liubiao' ? '流标原因' : '废标原因'}</span>
-                <button class="btn btn-secondary btn-sm" onclick="editCloseReason()">修改</button>
+                ${rolledUp?'':'<button class="btn btn-secondary btn-sm" onclick="editCloseReason()">修改</button>'}
             </div>
             <div class="close-reason-text">${p.terminated_reason ? escHtml(p.terminated_reason) : '<span class="muted">(未填写原因)</span>'}</div>
         </div>` : ''}
@@ -167,14 +170,14 @@ function renderInfo() {
         <div class="form-group" style="display:flex;flex-wrap:wrap;gap:8px">
             <button class="btn btn-primary" data-project-info-save onclick="saveProjectInfo()">保存</button>
             <button class="btn btn-secondary" onclick="refreshProject()">刷新</button>
-            ${p.is_terminated ? `
+            ${rolledUp ? '<div class="settings-note">所有采购包均已结束。如需恢复，请由管理员在相应包中撤销或重新采购。</div>' : p.is_terminated ? `
                 <button class="btn btn-success" onclick="reopenProject()">恢复进行中</button>
                 ${p.terminated_type !== 'liubiao' ? `<button class="btn btn-warning" onclick="setCloseType('liubiao')">改为流标</button>` : ''}
                 ${p.terminated_type !== 'feibiao' ? `<button class="btn btn-warning" onclick="setCloseType('feibiao')">改为废标</button>` : ''}
             ` : `
                 <button class="btn btn-danger" onclick="setCloseType('terminated')">终止项目</button>
-                <button class="btn btn-warning" onclick="setCloseType('liubiao')">标记流标</button>
-                <button class="btn btn-warning" onclick="setCloseType('feibiao')">标记废标</button>
+                <button class="btn btn-warning" onclick="setCloseType('liubiao')">${lots.length?"整项目":"标记"}流标</button>
+                <button class="btn btn-warning" onclick="setCloseType('feibiao')">${lots.length?"整项目":"标记"}废标</button>
             `}
         </div>
     </div>`;
@@ -302,6 +305,11 @@ async function setCloseType(type) {
     if (!currentProject) return;
     const labelMap = {terminated: '终止', liubiao: '流标', feibiao: '废标'};
     const label = labelMap[type] || '关闭';
+    const project=currentProject;
+    if (project.lots?.length && !await confirmDialog('确认处理整个项目',
+        `项目含 ${project.lots.length} 个采购包，整项目${label}会停止全部包的后续办理。如只处理其中一个包，请取消并到“包/标段”操作。`,
+        '继续处理整个项目','btn-warning')) return;
+    if(currentProject?.id!==project.id)return;
     let reason = '';
     if (type === 'liubiao' || type === 'feibiao') {
         const r = await reasonDialog(
@@ -317,7 +325,8 @@ async function setCloseType(type) {
         return;
     }
     try {
-        await api('PUT', `/api/projects/${currentProject.id}`, {is_terminated: true, terminated_type: type, terminated_reason: reason});
+        if(currentProject?.id!==project.id)return;
+        await api('PUT', `/api/projects/${project.id}`, {is_terminated: true, terminated_type: type, terminated_reason: reason});
         toast(`已标记为${label}`, 'info');
         await refreshProject();
     } catch(e) {
@@ -536,6 +545,7 @@ function reopenBidResultStage() {
 
 function renderLotResponseSection(p) {
     if (!(p.lots||[]).length) return `<div class="biz-sec"><div class="biz-bar"><span>投标响应处理</span><button type="button" class="btn btn-xs btn-warning" onclick="setCloseType('liubiao')">投标响应不足，标记项目流标</button></div></div>`;
+    if (typeof lotDispositionRow==='function') return `<section class="biz-sec"><div class="biz-bar"><span>采购包投标响应处理</span></div><div class="biz-body">${p.lots.map(l=>lotDispositionRow(p,l,true)).join('')}</div></section>`;
     return `<div class="biz-sec"><div class="biz-bar"><span>采购包投标响应处理</span><button class="btn btn-xs btn-warning" onclick="showManualLotFlowForm()">投标响应不足，标记包流标</button></div><div class="biz-body">${(p.lot_supplier_state?.items||[]).filter(item=>item.lot_id!=null).map(item=>`<div class="biz-row"><span>${escHtml(`${item.lot_number||''} ${item.lot_name||'未命名包'}`.trim())}　${item.rule_source==='electronic_registration'?(item.meets_minimum==null?'待确认':item.meets_minimum?'达到最低参与要求':'未达到最低参与要求'):`${item.registration_count==null?'待登记':Number(item.registration_count)}/${Number(item.required_count||0)}家`}　${item.status==='liubiao'?'已流标':item.status==='warning'?'流标预警':'正常'}</span>${item.status!=='liubiao'?`<a href="javascript:void(0)" onclick="showManualLotFlowForm(${item.lot_id})">标记流标</a>`:''}</div>`).join('')||'<div class="biz-none">暂无采购包</div>'}</div></div>`;
 }
 
@@ -544,7 +554,7 @@ function openStageSlide(key) {
     if(typeof captureElectronicDrafts==='function')captureElectronicDrafts();
 function renderStageBidResults(p) {
     const online=typeof hasInlineOnlineBidding==='function' && hasInlineOnlineBidding(p);
-    const packages=online && !(p.lots || []).length?'':`<section class="biz-sec"><div class="biz-bar"><span>项目包/标段</span><button class="btn btn-xs btn-primary" aria-label="新增项目包或标段" onclick="showLotForm()">新增采购包</button></div><div class="biz-body">${(p.lots || []).map(l=>`<div class="biz-row"><span>${escHtml(l.lot_number)} ${escHtml(l.lot_name)} ${l.budget?'¥'+l.budget.toLocaleString():''}</span><a href="javascript:void(0)" onclick="showLotForm(${l.id})">编辑</a></div>`).join('') || '<div class="biz-none">暂无包/标段</div>'}</div></section>`;
+    const packages=online && !(p.lots || []).length?'':`<section class="biz-sec"><div class="biz-bar"><span>项目包/标段</span><button class="btn btn-xs btn-primary" aria-label="新增项目包或标段" onclick="showLotForm()">新增采购包</button></div><div class="biz-body">${(p.lots || []).map(l=>`<div class="biz-row"><span>${escHtml(l.lot_number)} ${escHtml(l.lot_name)} ${l.budget?'¥'+l.budget.toLocaleString():''}</span>${typeof lotEnded==='function' && lotEnded(p,l.id) ? '<strong>'+(lotState(p,l.id).status==='liubiao'?'已流标':'已废标')+'</strong>':`<a href="javascript:void(0)" onclick="showLotForm(${l.id})">编辑</a>`}</div>`).join('') || '<div class="biz-none">暂无包/标段</div>'}</div></section>`;
     const label=isOnlineProcurementProject(p)?'成交':'中标';
     const specialRows=typeof specialResultStageRows==='function' && !online ? specialResultStageRows(p) : '';
     const specialAction=online?'':'<button type="button" class="btn btn-xs btn-secondary" onclick="showSpecialResultForm()">特殊结果登记</button>';

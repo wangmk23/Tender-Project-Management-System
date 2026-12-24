@@ -1,0 +1,18 @@
+/* Lot disposition within project information, timeline and opening. */
+.lot-outcome-panel { margin:0 0 18px; padding:16px; background:var(--card-bg,var(--bg-card,transparent)); border:1px solid var(--border); border-radius:10px; }
+.lot-outcome-panel h3 { font-size:15px; margin:0 0 5px; }
+.lot-outcome { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:10px 0; min-width:0; width:100%; }
+.lot-outcome + .lot-outcome,.lot-history-row + .lot-history-row { border-top:1px solid var(--border); }
+.lot-outcome-main,.lot-outcome-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; overflow-wrap:anywhere; }
+.lot-outcome-main { flex:1 1 180px; }
+.lot-outcome-reason,.lot-history-row p { flex-basis:100%; overflow-wrap:anywhere; white-space:pre-wrap; font-size:13px; line-height:1.55; }
+.lot-outcome .lot-outcome-state { font-size:13px; font-weight:600; color:var(--primary); }
+.lot-outcome .lot-stopped,#lotFormError { color:var(--danger); }
+.lot-outcome-actions button { min-height:34px; }
+.lot-history-row { padding:10px 0; }
+.info-lot-main:has(.lot-outcome) { flex-wrap:wrap; min-width:0; }
+@media(max-width:700px) {
+    .info-lot-row:has(.lot-outcome) { flex-direction:column; align-items:stretch; }
+    .lot-outcome-actions button { min-height:44px; }
+    .lot-outcome-panel { padding:12px; }
+}

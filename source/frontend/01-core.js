@@ -951,6 +951,9 @@ function supplierRiskStateOf(p) {
     const flowed = Number(snapshot.flowed_count || 0);
     const total = Number(snapshot.total_count || 0);
     const warning = Number(snapshot.warning_count || 0);
+    const voided=Number(snapshot.voided_count||0);
+    if (voided && flowed) return {cls:'partial-liubiao',text:`流标 ${flowed} 包 · 废标 ${voided} 包`,icon:'⚠️'};
+    if (voided) return {cls:'partial-liubiao',text:`部分包废标·${voided}/${total||voided}`,icon:'⚠️'};
     if (flowed > 0 && (!total || flowed < total)) {
         return {cls:'partial-liubiao', text:`部分包流标·${flowed}/${total || flowed}`, icon:'🚫'};
     }
@@ -999,7 +1002,7 @@ function renderLotSupplierRows(p) {
         return `<div class="supplier-risk-blocked"><strong><span data-ui-icon='⚠️'></span> ${escHtml(snapshot.blocked_reason)}</strong><span>请逐条编辑并选择所属采购包：</span>${ids.map(id => id == null ? '' : `<button type="button" class="btn btn-xs btn-secondary" onclick="showRegistrationForm(${Number(id)})">报名记录 #${Number(id)}</button>`).join('')}</div>`;
     }
     if (!items.length) return '';
-    const statusText = {warning:'流标预警', liubiao:'已流标', active:'正常'};
+    const statusText = {warning:'流标预警', liubiao:'已流标',feibiao:'已废标',pending_count:'待确认',active:'正常'};
     return `<div class="lot-supplier-summary" id="lotSupplierSummary">
         <div class="lot-supplier-summary-head"><strong>采购包供应商统计</strong><small>按报名主体计数</small></div>
         <div class="lot-supplier-summary-list">${items.map(item => {
@@ -1011,11 +1014,11 @@ function renderLotSupplierRows(p) {
                 ? `<small class="lot-supplier-missing">还差${Number(item.missing_count)}家</small>`
                 : '';
             const adminActions = typeof currentIsAdmin !== 'undefined' && currentIsAdmin && item.lot_id != null
-                ? `<span class="lot-supplier-actions"><button type="button" class="btn btn-xs btn-secondary" onclick="showLotRuleForm(${Number(item.lot_id)})">包规则</button>${item.status === 'liubiao' ? `<button type="button" class="btn btn-xs btn-secondary" onclick="showRestoreLotForm(${Number(item.lot_id)})">撤销流标</button><button type="button" class="btn btn-xs btn-primary" onclick="showReprocurementForm(${Number(item.lot_id)})">重新采购</button>` : ''}</span>`
+                ? `<span class="lot-supplier-actions"><button type="button" class="btn btn-xs btn-secondary" onclick="showLotRuleForm(${Number(item.lot_id)})">包规则</button>${['liubiao','feibiao'].includes(item.status) && !items.some(x=>x.previous_lot_id===item.lot_id) ? `<button type="button" class="btn btn-xs btn-secondary" onclick="showRestoreLotForm(${Number(item.lot_id)})">${item.status==='feibiao'?'撤销废标':'撤销流标'}</button><button type="button" class="btn btn-xs btn-primary" onclick="showReprocurementForm(${Number(item.lot_id)})">重新采购</button>` : ''}</span>`
                 : '';
             return `<div class="lot-supplier-row ${escHtml(item.status || 'active')}">
                 <span>${escHtml(label)}</span>
-                <strong>${Number(item.registration_count || 0)}/${Number(item.required_count || 0)}家</strong>
+                <strong>${item.response_count!=null?'实际 '+Number(item.response_count)+' 家':item.registration_count==null?(item.meets_minimum==null?'待核对':item.meets_minimum?'已达标':'未达标'):`${Number(item.registration_count)}/${item.required_count==null?'不限':Number(item.required_count)}家`}</strong>
                 ${missing}
                 <em>${state}</em>
                 ${adminActions}
@@ -1027,6 +1030,7 @@ function renderLotSupplierRows(p) {
 function projectStatusInfo(p) {
     if (p.is_terminated) {
         const t = p.terminated_type || '';
+        if(t==='terminated' && p.terminated_reason==='全部采购包已结束（含流标和废标）')return {cls:'terminated',text:'全部包已结束',icon:'⛔'};
         if (t === 'liubiao') return {cls:'liubiao', text:'流标', icon:'🚫'};
         if (t === 'feibiao') return {cls:'feibiao', text:'废标', icon:'⛔'};
         return {cls:'terminated', text:'已终止', icon:'⛔'};

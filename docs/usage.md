@@ -15,7 +15,7 @@ ZIP 根目录的[使用说明.txt](../使用说明.txt)可用记事本直接打�
 
 | 工具 | 完整包中的文件名 | 单独下载资产名 |
 | --- | --- | --- |
-| 系统 | 项目管理系统-V5-公开版-工程招标与工作台整合-v5.10.20.exe | `procurement-project-manager.exe` |
+| 系统 | 项目管理系统-V5-公开版-采购包流标与废标-v5.10.21.exe | `procurement-project-manager.exe` |
 | 自由运用版 | 项目管理系统授权工具-自由运用版-公开版-工程招标与工作台整合-v1.11.exe | `license-issuer.exe` |
 | 绑定磁盘版 | 项目管理系统授权工具-绑定磁盘版-公开版-工程招标与工作台整合-v1.11.exe | `license-bound.exe` |
 

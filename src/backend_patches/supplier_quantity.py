@@ -244,7 +244,7 @@ def evaluate_quantity(database, project, stage_key, lot_id=None):
 def stage_quantities(database, project, stage_key):
     scopes = list(getattr(project, 'lots', []) or [])
     if scopes and _table(database, 'lot_procurement_controls'):
-        closed = {r[0] for r in c._sql(database, "SELECT lot_id FROM lot_procurement_controls WHERE status='liubiao'")}
+        closed = {r[0] for r in c._sql(database, "SELECT l.id FROM lot_procurement_controls c JOIN project_lots l ON c.lot_id=l.id WHERE l.project_id=:pid AND c.status IN ('liubiao','feibiao')", {"pid":project.id})}
         scopes = [lot for lot in scopes if lot.id not in closed]
         if not scopes:return []
     return [evaluate_quantity(database, project, stage_key, getattr(lot, 'id', None)) for lot in (scopes or [None])]

@@ -162,7 +162,7 @@ def _review(db, project, key):
     if project.is_terminated:
         reason = '项目已终止，保留原台账供核对'
     elif closed:
-        reason = '该标段已流标，保留原台账供核对'
+        reason = '该标段已流标或废标，保留原台账供核对'
     elif historical:
         reason = '项目已分标，保留原整体台账供核对'
     elif ('account_permissions' in current_app.extensions

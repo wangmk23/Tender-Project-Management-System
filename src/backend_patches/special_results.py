@@ -198,7 +198,7 @@ def _rules(db, project, lot_id, data, old, raw):
         raise c.CatalogError('ONLINE_CONFIRMATION_REQUIRED','请通过网上竞价的平台核对登记成交结果',409)
     mode = data['mode']
     if lot_id in electronic_tender.closed_lot_ids(db,project.id) and mode != 'no_award':
-        raise c.CatalogError('LOT_CLOSED','该采购包已流标，仅可记录无成交结果',409)
+        raise c.CatalogError('LOT_CLOSED','该采购包已流标或废标，仅可记录无成交结果',409)
     if electronic_tender.enabled(db,project.id) and mode != 'no_award':
         electronic_tender.require_open_scope(db,project,lot_id)
     formal = [e for e in data['entries'] if e['role'] in FORMAL]

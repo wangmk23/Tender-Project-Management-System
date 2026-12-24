@@ -141,13 +141,14 @@ def state(db,project):
             minimums.append(dict(lot_id=lid,minimum=observed['minimum']))
             if observed['confirmed']:
                 results.append(dict(lot_id=lid,meets_minimum=observed['meets_minimum']))
-    confirmed=len(results)==len(scope_ids)
+    closed=closed_lot_ids(db,project.id)
+    confirmed=not (set(scope_ids) - closed - {item['lot_id'] for item in results})
     return dict(enabled=active,revision=row['revision'],results=results,quotes=json.loads(row['quotes_json']) if confirmed else {},
                 minimum=minimums[0]['minimum'] if active and scope_ids==[None] else None,minimums=minimums,
                 pricing_by_lot=pricing_by_lot(db,project.id,scope_ids),
                 registration_stage_key=stage['stage_key'] if stage else None,cutoff=deadline.isoformat() if deadline else None,
                 after_cutoff=bool(deadline and now>=deadline),registration_confirmed=confirmed,
-                closed_lot_ids=sorted(closed_lot_ids(db,project.id)),
+                closed_lot_ids=sorted(closed),
                 record_version=versions.snapshots(db,[project.id]).get(project.id,{}).get('project'))
 
 
@@ -174,6 +175,8 @@ def save_counts(db,project,payload,actor):
     values=payload.get('results')
     if not isinstance(values,list) or not values:raise ValueError('请登记报名有效性')
     lots=list(getattr(project,'lots',[]) or []);by_id={l.id:l for l in lots};scope_ids=set(by_id) if lots else {None}
+    closed = closed_lot_ids(db,project.id)
+    scope_ids -= closed
     minimums = _minimums(db, project, scope_ids)
     counts=[];seen=set()
     for item in values:
@@ -184,6 +187,8 @@ def save_counts(db,project,payload,actor):
         if type(meets) is not bool or 'count' in item:raise ValueError('请选择是否达到最低供应商参与要求')
         seen.add(lid);counts.append(dict(lot_id=lid,meets_minimum=meets,minimum=minimums[lid]))
     if seen!=scope_ids:raise ValueError('请登记各采购包报名有效性')
+    # Keep earlier observations for closed lots without accepting new edits for them.
+    preserved=[r for r in json.loads(row['counts_json']) if r.get('lot_id') in closed]
     shortages=[x for x in counts if not x['meets_minimum']]
     if shortages and payload.get('confirm_shortage') is not True:
         raise c.CatalogError('ELECTRONIC_SHORTAGE_CONFIRMATION_REQUIRED','报名未达到参与要求，确认登记后将标记流标',409,shortages=shortages)
@@ -200,7 +205,7 @@ def save_counts(db,project,payload,actor):
         pending=[item.title for item in getattr(project,'stage_checklist_items',[]) if item.stage_key==stage['stage_key'] and item.required and not item.completed]
         if pending:raise c.CatalogError('REQUIRED_CHECKLIST_PENDING','请先完成本阶段必检项：'+'、'.join(pending),409,pending_checklist=pending)
     c.record_project_end(db,project,was_terminated)
-    c._sql(db,'UPDATE electronic_tender_ledgers SET counts_json=:j,cutoff_snapshot=:c,revision=revision+1,updated_at=:t WHERE project_id=:p',dict(j=c._json(counts),c=deadline.isoformat(),t=now.isoformat(),p=project.id))
+    c._sql(db,'UPDATE electronic_tender_ledgers SET counts_json=:j,cutoff_snapshot=:c,revision=revision+1,updated_at=:t WHERE project_id=:p',dict(j=c._json(counts+preserved),c=deadline.isoformat(),t=now.isoformat(),p=project.id))
     # Record the actual cutoff review using the existing stage, not a new flow.
     c._sql(db,"UPDATE stages SET completed=1,skipped=0,completed_date=COALESCE(completed_date,:d) WHERE id=:s",dict(d=now.astimezone(CHINA).date().isoformat(),s=stage['id']))
     if __package__:from . import stage_templates
@@ -249,7 +254,8 @@ def save_quotes(db,project,payload,actor):
     row=verify_write(db,project,payload)
     scope_ids = [l.id for l in project.lots] or [None]
     observed = _observations(row, *cutoff(db, project.id), _minimums(db, project, scope_ids))
-    if not all(x['confirmed'] for x in observed.values()):raise c.CatalogError('ELECTRONIC_REGISTRATION_PENDING','请先在报名截止后登记报名有效性',409)
+    closed=closed_lot_ids(db,project.id)
+    if not all(x['confirmed'] for k,x in observed.items() if k not in closed):raise c.CatalogError('ELECTRONIC_REGISTRATION_PENDING','请先在报名截止后登记报名有效性',409)
     regs={r.id:r for r in project.registrations};quotes=json.loads(row['quotes_json']);seen=set();items=payload.get('quotes')
     if not isinstance(items,list):raise ValueError('报价格式不正确')
     pricing = pricing_by_lot(db, project.id, scope_ids)
@@ -277,16 +283,16 @@ def require_open_scope(db,project,lid,*,observed=None):
     if lots and lid not in {l.id for l in lots}:raise ValueError('请选择本项目已确认报名有效的采购包')
     if observed is None:observed=observation(db,project,lid)
     if not observed['confirmed'] or not observed['meets_minimum']:
-        raise c.CatalogError('ELECTRONIC_REGISTRATION_PENDING','该项目或采购包尚未确认报名有效，或已流标',409)
+        raise c.CatalogError('ELECTRONIC_REGISTRATION_PENDING','该项目或采购包尚未确认报名有效，或已流标或废标',409)
     if lid is not None and c._sql(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='lot_procurement_controls'").first():
         row=c._sql(db,'SELECT status FROM lot_procurement_controls WHERE lot_id=:l',dict(l=lid)).first()
-        if row and row[0]=='liubiao':raise c.CatalogError('LOT_CLOSED','该采购包已流标',409)
+        if row and row[0] in ('liubiao','feibiao'):raise c.CatalogError('LOT_CLOSED','该采购包已流标或废标',409)
 
 def closed_lot_ids(db,pid):
     if not c._sql(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='lot_procurement_controls'").first():return set()
     return {r[0] for r in c._sql(db,"""SELECT l.id FROM project_lots l
         JOIN lot_procurement_controls s ON s.lot_id=l.id
-        WHERE l.project_id=:p AND s.status='liubiao'""",dict(p=pid))}
+        WHERE l.project_id=:p AND s.status IN ('liubiao','feibiao')""",dict(p=pid))}
 
 
 def completion_problem(db,project,key):
@@ -299,7 +305,7 @@ def completion_problem(db,project,key):
     closed=closed_lot_ids(db,project.id)
     observed = observations(db, project, {getattr(l, 'id', None) for l in scopes} - closed)
     if not observed or not all(x['confirmed'] and x['meets_minimum'] for x in observed.values()):
-        return dict(code='ELECTRONIC_REGISTRATION_PENDING',error='请在报名截止后确认项目或各未流标采购包的报名有效性')
+        return dict(code='ELECTRONIC_REGISTRATION_PENDING',error='请在报名截止后确认项目或各继续采购的包的报名有效性')
     if opening:
         if __package__:from . import tender_guarantee
         else:import tender_guarantee
@@ -331,7 +337,8 @@ def register(app,db,models,authorize):
             if match:
                 g.electronic_tender_project=pid
                 infos = observations(db, project, [l.id for l in project.lots] or [None])
-                if not all(x['confirmed'] for x in infos.values()) or project.is_terminated:
+                closed=closed_lot_ids(db,pid)
+                if not all(x['confirmed'] for k,x in infos.items() if k not in closed) or project.is_terminated:
                     raise c.CatalogError('ELECTRONIC_REGISTRATION_PENDING','报名阶段不登记公司；截止后确认报名有效性，再到开标登记解密名单',409)
                 if not request.path.endswith('/import'):
                     body=request.get_json(silent=True)

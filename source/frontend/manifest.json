@@ -203,6 +203,9 @@
     },
     {
       "file": "src/project_manager/static/css/engineering-lots.css"
+    },
+    {
+      "file": "src/project_manager/static/css/lot-outcomes.css"
     }
   ]
 }

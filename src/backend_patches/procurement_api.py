@@ -155,6 +155,10 @@ def update_project(models, pid):
         catalog._lock(db)
         db.session.refresh(project, ['is_terminated'])
         was_terminated = bool(project.is_terminated)
+        if was_terminated and {'is_terminated','terminated_type','terminated_reason'}.intersection(data):
+            closed = electronic_tender.closed_lot_ids(db,project.id)
+            if closed and all(lot.id in closed for lot in project.lots):
+                raise catalog.CatalogError('LOTS_ENDED','所有包均已结束，请由管理员在对应包撤销或重新采购',409)
         if 'number' in data:
             data['number'] = str(data['number']).strip()
             duplicate = Project.query.filter(Project.number == data['number'], Project.id != project.id).first()
@@ -264,6 +268,103 @@ def add_result_scopes(database, rows):
                     bid['special_result_mode'] = mode
 
 
+def _register_lot_outcomes(app, db, models):
+    """Enforce the same lot boundaries in the source and legacy desktop routes."""
+    import re
+    if __package__:
+        from . import lot_supplier_risk as risk, account_permissions, recycle_bin
+    else:
+        import lot_supplier_risk as risk, account_permissions, recycle_bin
+
+    @app.get('/api/projects/<int:pid>/lots/<int:lid>/outcomes')
+    def lot_outcomes(pid, lid):
+        project, denied = authorize(models, pid=pid)
+        if denied:
+            return denied
+        if not any(l.id == lid for l in project.lots) or recycle_bin.is_deleted(db, 'project', pid):
+            return jsonify(error='采购包不存在'), 404
+        # The project view can be refreshed before the separate file upload finishes.
+        # Read only this package's visible attachment metadata on each history open.
+        hidden=recycle_bin.deleted_ids(db,'attachment',project_id=pid)
+        files=[dict(id=row[0],filename=row[1]) for row in catalog._sql(db,
+            "SELECT id,filename FROM attachments WHERE project_id=:pid AND description LIKE :prefix ORDER BY id",
+            dict(pid=pid,prefix=f'【采购包处理 #{lid}】%')) if row[0] not in hidden]
+        if not catalog._sql(db, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='lot_supplier_events'").first():
+            return jsonify(events=[],files=files)
+        rows = catalog._sql(db, """SELECT event_type,created_at,payload_json FROM lot_supplier_events
+            WHERE project_id=:pid AND lot_id=:lid AND event_type IN
+            ('response_shortage_manual','lot_feibiao','lot_restored') ORDER BY id DESC""",dict(pid=pid,lid=lid))
+        return jsonify(files=files,events=[dict(kind=r[0], created_at=r[1], data=json.loads(r[2])) for r in rows])
+
+    @app.before_request
+    def check_lot_outcome():
+        if request.method not in ('POST','PUT','PATCH','DELETE'):
+            return None
+        match = re.fullmatch(r'/api/projects/(\d+)/(lots|registrations|bid-results|notice-deliveries)(?:/(\d+))?', request.path)
+        if not match:
+            return None
+        pid, group, key = int(match[1]), match[2], int(match[3] or 0)
+        data = request.get_json(silent=True) or {}
+        if not isinstance(data,dict):
+            return jsonify(error='请核对提交内容'),400
+        action = data.get('lot_action') if group == 'lots' else None
+        reprocure = group == 'lots' and data.get('reprocurement_source_lot_id')
+        project, denied = authorize(models, pid=pid, write=True, admin=bool(reprocure or action=='restore'))
+        if denied:
+            return denied
+        if 'account_permissions' in app.extensions and not account_permissions.request_can(app,'edit_projects'):
+            return jsonify(error='没有项目编辑权限'),403
+        try:
+            catalog._lock(db)
+            db.session.refresh(project)
+            if recycle_bin.is_deleted(db,'project',pid):
+                return jsonify(error='项目不存在'),404
+            closed = electronic_tender.closed_lot_ids(db,pid)
+            if group != 'lots':
+                if not closed:
+                    return None
+                collection={'registrations':'registrations','bid-results':'bid_results','notice-deliveries':'notice_deliveries'}[group]
+                old=next((r for r in getattr(project,collection,[]) if r.id==key),None)
+                previous=getattr(old,'lot_id',None)
+                target=int(data.get('lot_id',previous) or 0)
+                if previous in closed or target in closed:
+                    raise catalog.CatalogError('LOT_CLOSED','该采购包已流标或废标，历史记录仅供核对',409)
+                if not target and request.method!='DELETE':
+                    raise ValueError('请指定仍在采购的包')
+                return None
+            if not key:
+                return None
+            lot=next((l for l in project.lots if l.id==key),None)
+            if not lot:
+                return jsonify(error='采购包不存在'),404
+            if action not in ('manual_liubiao','manual_feibiao','restore'):
+                if request.method=='DELETE' and closed and key not in closed and len(closed)+1==len(project.lots):
+                    raise catalog.CatalogError('LAST_ACTIVE_LOT','不能删除最后一个在采包，请核对流标或废标记录',409)
+                if key in closed:
+                    raise catalog.CatalogError('LOT_CLOSED','该采购包已结束，保留原包资料和处理记录',409)
+                return None
+            if request.method!='PUT':
+                raise ValueError('操作方式不正确')
+            previous=bool(project.is_terminated)
+            if action=='restore':
+                if data.get('expected_status') and data['expected_status'] != getattr(risk._load_control(db,key),'status',None):
+                    raise catalog.CatalogError('LOT_CONFLICT','采购包状态已变化，请刷新后核对',409)
+                result=risk.restore_lot(db,project,lot,data.get('reason'),session['user_id'])
+                project.is_terminated=False
+                project.terminated_type=None
+                project.terminated_reason=''
+            else:
+                if 'expected_open' in data and sorted(data['expected_open']) != sorted(l.id for l in project.lots if l.id not in closed):
+                    raise catalog.CatalogError('LOT_CONFLICT','采购包范围已变化，请刷新后重新核对',409)
+                result=risk.close_lot(db,project,lot,action.removeprefix('manual_'),data.get('response_count'),
+                    data.get('reason'),session['user_id'],phase=data.get('phase','opening'),occurred_at=data.get('occurred_at'))
+            catalog.record_project_end(db,project,previous)
+            db.session.commit()
+            return jsonify(result)
+        except (catalog.CatalogError,ValueError,TypeError,SQLAlchemyError) as error:
+            return fail(db,error)
+
+
 def register(app, database, models):
     if app.extensions.get('procurement_catalog'):
         return
@@ -286,6 +387,7 @@ def register(app, database, models):
         from . import special_results, special_result_files, engineering_tender
     else:
         import special_results, special_result_files, engineering_tender
+    _register_lot_outcomes(app, database, models)
     electronic_tender.register(app,database,models,authorize)
     engineering_tender.register(app, database, models, authorize)
     special_results.register(app, database, models, authorize)

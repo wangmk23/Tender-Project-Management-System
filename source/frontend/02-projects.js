@@ -1796,7 +1796,7 @@ function renderTimeline() {
         <span style="font-size:13px;color:var(--text2)">${doneCount}/${stages.length} 阶段完成 (${stages.filter(s=>s.skipped).length}个不适用)</span>
     </div>` + html;
 
-    container.innerHTML = html + (typeof renderMethodFlowHistory === 'function' ? renderMethodFlowHistory(p) : '');
+    container.innerHTML = (typeof renderLotProgress==='function'?renderLotProgress(p):'') + html + (typeof renderMethodFlowHistory === 'function' ? renderMethodFlowHistory(p) : '');
 }
 
 // ── Render Tasks (任务) ──

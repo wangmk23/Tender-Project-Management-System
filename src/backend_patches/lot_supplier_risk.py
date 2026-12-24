@@ -11,6 +11,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 
+CLOSED = ("liubiao", "feibiao")
+PHASES = {"registration": "报名截止", "opening": "开标响应", "qualification": "资格审查",
+          "compliance": "符合性审查", "evaluation": "评审", "other": "其他"}
+ALL_CLOSED = {"liubiao": "全部采购包已流标", "feibiao": "全部采购包已废标",
+              "terminated": "全部采购包已结束（含流标和废标）"}
+
 DEFAULT_MINIMUMS = {
     "公开招标": 3,
     "竞争性磋商": 3,
@@ -581,12 +587,14 @@ def build_project_snapshot(database, project, now, settings, *, prefetched=None)
         "days_remaining": (deadline.date() - now.date()).days if deadline else None,
         "warning_count": 0,
         "flowed_count": 0,
+        "voided_count": 0,
         "total_count": len(lots) if lots else 1,
         "blocked_reason": None,
         "unassigned_registration_ids": [],
         "items": [],
     }
-    if getattr(project, "is_terminated", False):
+    ended = bool(getattr(project, "is_terminated", False))
+    if ended and not lots:
         return result
     if len(lots) > 1 and any(getattr(registration, "lot_id", None) is None for registration in registrations):
         result["blocked_reason"] = "存在未关联采购包的报名记录"
@@ -598,7 +606,7 @@ def build_project_snapshot(database, project, now, settings, *, prefetched=None)
         return result
 
     warning_window = bool(
-        deadline
+        not ended and deadline
         and (deadline.date() - now.date()).days <= 1
     )
     candidates = lots or [None]
@@ -678,7 +686,7 @@ def build_project_snapshot(database, project, now, settings, *, prefetched=None)
                 source = 'electronic_registration'
         stored_status = getattr(control, "status", "active") if control else "active"
         missing = max(0, required - count) if required is not None and count is not None else None
-        status = "liubiao" if stored_status == "liubiao" else "pending_count" if electronic_count and meets is None else "warning" if warning_window and missing else "active"
+        status = stored_status if stored_status in CLOSED else "pending_count" if electronic_count and meets is None else "warning" if warning_window and missing else "active"
         if status == 'warning' and catalog_active and registration_key:
             decision_scopes = prefetched.get("decision_scopes") if prefetched is not None else None
             if decision_scopes is None or (int(project.id), int(lot_id or 0)) in decision_scopes:
@@ -689,6 +697,8 @@ def build_project_snapshot(database, project, now, settings, *, prefetched=None)
             result["warning_count"] += 1
         if status == "liubiao":
             result["flowed_count"] += 1
+        if status == "feibiao":
+            result["voided_count"] += 1
         items.append({
             "lot_id": lot_id,
             "lot_number": str(getattr(lot, "lot_number", "") or "") if lot else "",
@@ -702,6 +712,11 @@ def build_project_snapshot(database, project, now, settings, *, prefetched=None)
             "rule_source": source,
             "minimum_supplier_override": getattr(control, "minimum_supplier_override", None) if control else None,
             "override_basis": getattr(control, "override_basis", None) if control else None,
+            **({"response_count": getattr(control,"response_count_snapshot",None),
+                "phase_label": PHASES.get(getattr(control,"terminated_source",None),
+                    "开标响应" if getattr(control,"terminated_source",None) == "response_shortage_manual" else "")}
+               if status in CLOSED else {}),
+            **({"previous_lot_id": control.previous_lot_id} if getattr(control,"previous_lot_id",None) else {}),
             "terminated_source": getattr(control, "terminated_source", None) if control else None,
             "terminated_reason": getattr(control, "terminated_reason", None) if control else None,
             "terminated_at": getattr(control, "terminated_at", None) if control else None,
@@ -960,7 +975,7 @@ def apply_registration_cutoff(database, project, now, settings, actor="system") 
     snapshot = build_project_snapshot(database, project, now, settings)
     if snapshot["blocked_reason"] or not snapshot["deadline"] or now < datetime.fromisoformat(snapshot["deadline"]):
         return []
-    risks = [item for item in snapshot["items"] if (item["missing_count"] or 0) > 0 and item["status"] not in ("liubiao", "confirmed")]
+    risks = [item for item in snapshot["items"] if (item["missing_count"] or 0) > 0 and item["status"] not in ("liubiao", "feibiao", "confirmed")]
     fresh = []
     for item in risks:
         event_key = f"registration_cutoff_review|{project.id}|{item['lot_id'] or 'project'}|{snapshot['deadline']}"
@@ -983,38 +998,84 @@ def _roll_up_project(database, project):
     for lot in lots:
         control = _load_control(database, lot.id)
         states.append(getattr(control, "status", "active") if control else "active")
-    if states and all(state == "liubiao" for state in states):
+    if states and all(state in CLOSED for state in states):
         project.is_terminated = True
-        project.terminated_type = "liubiao"
-        project.terminated_reason = "全部采购包已流标"
+        project.terminated_type = states[0] if len(set(states)) == 1 else "terminated"
+        project.terminated_reason = ALL_CLOSED[project.terminated_type]
 
 
-def manual_liubiao(database, project, lot, response_count, reason, actor_id, *, electronic_registration=False) -> dict:
+def _invalidate_ledger(database, pid):
+    if _execute(database.session, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='electronic_tender_ledgers'").fetchone():
+        _execute(database.session, "UPDATE electronic_tender_ledgers SET revision=revision+1 WHERE project_id=:p", {"p": pid})
+
+
+def _check_reopening(database, project, lot):
+    if getattr(project, "is_terminated", False):
+        reason = ALL_CLOSED.get(getattr(project, "terminated_type", None))
+        if not reason or reason != getattr(project, "terminated_reason", ""):
+            raise ValidationError("项目已单独关闭，请先核对并恢复项目")
+    if _execute(database.session, "SELECT 1 FROM lot_procurement_controls WHERE previous_lot_id=:lid",
+                {"lid": lot.id}).fetchone():
+        raise ValidationError("已建立后续采购轮次，请在最新轮次处理")
+
+
+def close_lot(database, project, lot, status, response_count, reason, actor_id, *,
+              phase, occurred_at=None, electronic_registration=False):
     ensure_schema(database)
-    if not (electronic_registration and response_count is None) and (type(response_count) is not int or response_count < 0):
-        raise ValidationError("实际响应家数必须为大于等于0的整数")
-    reason = str(reason or "").strip()
-    if not reason:
-        raise ValidationError("请填写流标原因")
+    if status not in CLOSED or phase not in PHASES:
+        raise ValidationError("请选择处理类型和发生环节")
+    if getattr(project, "is_terminated", False):
+        raise ValidationError("项目已关闭，请刷新后核对")
+    if getattr(_load_control(database, lot.id), "status", None) in CLOSED:
+        raise ValidationError("采购包已处理，请刷新后核对")
+    if any(getattr(item, "lot_id", None) == lot.id for item in getattr(project, "bid_results", []) or []):
+        raise ValidationError("本包已有中标或成交结果，请先核对并处理原结果")
+    if response_count is None and electronic_registration:
+        pass
+    elif type(response_count) is not int or not 0 <= response_count <= 999999:
+        raise ValidationError("实际响应家数必须为0至999999的整数")
+    if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 2000:
+        raise ValidationError("请填写处理原因，最多2000字")
+    reason = reason.strip()
     now = datetime.now()
-    _set_control(
-        database, lot.id, now,
-        status="liubiao", terminated_source="response_shortage_manual",
-        terminated_reason=reason, terminated_at=now.isoformat(timespec="seconds"),
-        required_count_snapshot=None, actual_count_snapshot=None,
-        response_count_snapshot=response_count, deadline_snapshot=None,
-    )
-    payload = {"lot_id": lot.id, "response_count": response_count, "reason": reason, "actor_id": actor_id}
-    _insert_event(database, f"manual_liubiao|{project.id}|{lot.id}|{uuid.uuid4().hex}", project.id, lot.id, "response_shortage_manual", payload, now)
+    when = now
+    if occurred_at is not None:
+        try:
+            when = datetime.strptime(occurred_at, "%Y-%m-%dT%H:%M")
+        except (ValueError, TypeError):
+            raise ValidationError("请填写有效的发生时间") from None
+        if when > now:
+            raise ValidationError("发生时间不能晚于当前时间")
+    source = "response_shortage_manual" if status == "liubiao" and phase == "opening" else phase
+    _set_control(database, lot.id, now, status=status, terminated_source=source,
+                 terminated_reason=reason, terminated_at=when.isoformat(timespec="seconds"),
+                 required_count_snapshot=None, actual_count_snapshot=None,
+                 response_count_snapshot=response_count, deadline_snapshot=None)
+    payload = dict(lot_id=lot.id, status=status, phase=phase, occurred_at=when.isoformat(timespec="seconds"),
+                   response_count=response_count, reason=reason, actor_id=actor_id)
+    _insert_event(database, f"manual_{status}|{project.id}|{lot.id}|{uuid.uuid4().hex}", project.id,
+                  lot.id, "lot_feibiao" if status == "feibiao" else "response_shortage_manual", payload, now)
     _roll_up_project(database, project)
-    return {"lot_id": lot.id, "status": "liubiao", "source": "response_shortage_manual"}
+    if not electronic_registration:
+        _invalidate_ledger(database, project.id)
+    return {"lot_id": lot.id, "status": status, "source": source}
+
+
+def manual_liubiao(database, project, lot, response_count, reason, actor_id, *, electronic_registration=False):
+    return close_lot(database, project, lot, "liubiao", response_count, reason, actor_id,
+                     phase="registration" if electronic_registration else "opening",
+                     electronic_registration=electronic_registration)
 
 
 def restore_lot(database, project, lot, reason, actor_id) -> dict:
     ensure_schema(database)
+    previous = _load_control(database, lot.id)
+    if not previous or previous.status not in CLOSED:
+        raise ValidationError("该采购包没有可撤销的流标或废标记录")
+    _check_reopening(database, project, lot)
     reason = str(reason or "").strip()
-    if not reason:
-        raise ValidationError("请填写恢复原因")
+    if not 1 <= len(reason) <= 2000:
+        raise ValidationError("请填写恢复原因，最多2000字")
     now = datetime.now()
     _set_control(
         database, lot.id, now,
@@ -1022,7 +1083,9 @@ def restore_lot(database, project, lot, reason, actor_id) -> dict:
         required_count_snapshot=None, actual_count_snapshot=None,
         response_count_snapshot=None, deadline_snapshot=None,
     )
-    payload = {"lot_id": lot.id, "reason": reason, "actor_id": actor_id}
+    _invalidate_ledger(database, project.id)
+    payload = {"lot_id": lot.id, "reason": reason, "actor_id": actor_id,
+               "previous_status": previous.status, "previous_reason": previous.terminated_reason}
     _insert_event(database, f"restore|{project.id}|{lot.id}|{uuid.uuid4().hex}", project.id, lot.id, "lot_restored", payload, now)
     return {"lot_id": lot.id, "status": "active"}
 
@@ -1066,8 +1129,10 @@ def create_reprocurement(database, project, source_lot, payload, actor_id) -> di
         raise ValidationError("采购方式不受支持")
     now = datetime.now()
     source_control = _load_control(database, source_lot.id)
-    if not source_control or source_control.status != "liubiao":
-        raise ValidationError("只有已流标采购包可以重新采购")
+    if not source_control or source_control.status not in CLOSED:
+        raise ValidationError("只有已流标或废标的采购包可以重新采购")
+    _check_reopening(database, project, source_lot)
+    _invalidate_ledger(database, project.id)
     cursor = _execute(
         database.session,
         "INSERT INTO project_lots(project_id,lot_number,lot_name,budget,notes) "
@@ -1098,4 +1163,9 @@ def create_reprocurement(database, project, source_lot, payload, actor_id) -> di
         "procurement_method": method, "round_number": round_number,
     }
     _insert_event(database, f"reprocurement|{project.id}|{new_id}", project.id, new_id, "reprocurement_created", {**created, "actor_id": actor_id, "source_lot_id": source_lot.id}, now)
+    if selected and getattr(project, "is_terminated", False):
+        project.is_terminated = False
+        project.terminated_type = None
+        project.terminated_reason = ""
+        catalog.record_project_end(database, project, True)
     return created

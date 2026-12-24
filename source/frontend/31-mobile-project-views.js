@@ -241,6 +241,21 @@
             </dl></section>`;
     }
 
+    function packageProgress(raw) {
+        const items=(raw.lot_supplier_state?.items||[]).filter(item=>item.lot_id!=null);
+        if (!items.length) return '';
+        const labels={liubiao:'已流标',feibiao:'已废标',warning:'家数不足待核对',pending_count:'待确认报名'};
+        const rows=items.map(item=>{
+            const title=[item.lot_number,item.lot_name].filter(Boolean).join(' ');
+            const won=(raw.bid_results||[]).some(r=>Number(r.lot_id)===item.lot_id);
+            const status=labels[item.status] || (won?'已中标 / 成交':raw.is_terminated?'项目已关闭':'进行中');
+            const details=[status,item.phase_label,item.response_count==null?'':'实际 '+item.response_count+' 家',
+                item.terminated_reason].filter(Boolean).join(' · ');
+            return `<div class="lot-history-row"><strong>${escape(title)}</strong><p>${escape(details)}</p></div>`;
+        });
+        return `<section class="mws-panel" data-mobile-lots><h2>采购包进度</h2>${rows.join('')}</section>`;
+    }
+
     function progress(project) {
         if (!project.steps.length) return message('暂无流程节点');
         const steps = project.steps.map(step => {
@@ -274,7 +289,7 @@
         const tabs = sections.map(([key, title]) =>
             `<button ${action('section', key)} aria-pressed="${key === current}">${title}${key === 'files' ? ` <small>${project.files.length}</small>` : ''}</button>`
         ).join('');
-        const body = current === 'progress' ? progress(project) : current === 'files' ? files(project.files) : overview(project);
+        const body = current === 'progress' ? packageProgress(raw) + progress(project) : current === 'files' ? files(project.files) : overview(project);
         return `<header class="mws-page-head mws-detail-head">
             <div class="mws-row-meta"><span class="mws-number">${escape(project.number)}</span>${badge(project.status, projectTone(project))}</div>
             <h1>${escape(project.name || '未命名项目')}</h1></header>
