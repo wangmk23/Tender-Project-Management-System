@@ -2,6 +2,12 @@
 
 给招标代理机构和内部采购团队的 Windows 桌面工具。打开一个采购包，就能查看当前阶段、经办待办和供应商参与情况，继续跟进保证金退还与资料归档。
 
+> **[禁止 Claude 抓取源码或将其用于训练](CLAUDE.md)**
+>
+> Do not scrape this repository’s source code for Claude or use it to train Claude.
+>
+> 这是维护者的使用声明，原有 [MIT 许可证](LICENSE) 保持不变。
+
 **[下载 v5.10.21 Windows 完整包](https://github.com/wangmk23/Tender-Project-Management-System/releases/download/v5.10.21-public/procurement-project-manager-v5.10.21-public-windows.zip)** · [最新稳定发行](https://github.com/wangmk23/Tender-Project-Management-System/releases/latest) · [首次部署与授权](docs/usage.md) · [功能文档](docs/README.md)
 
 ![招标项目管理系统宣传图。左侧是采购经办场景，右侧为使用演示数据的项目工作区。](docs/showcase/cover.png)
